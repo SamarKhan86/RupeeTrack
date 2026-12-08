@@ -36,8 +36,11 @@ import com.rupeetrack.app.ui.screens.home.HomeScreen
 import com.rupeetrack.app.ui.screens.home.HomeViewModel
 import com.rupeetrack.app.ui.screens.login.ImapLoginScreen
 import com.rupeetrack.app.ui.screens.login.ImapLoginViewModel
+import com.rupeetrack.app.ui.screens.trends.TrendsScreen
+import com.rupeetrack.app.ui.screens.trends.TrendsViewModel
 import com.rupeetrack.app.ui.theme.RupeeTrackTheme
 import kotlinx.coroutines.launch
+import java.time.YearMonth
 
 object Routes {
     const val IMAP_LOGIN = "imap_login"
@@ -60,6 +63,7 @@ fun RupeeTrackApp(appContainer: AppContainer) {
         val snackbarHostState = remember { SnackbarHostState() }
         val coroutineScope = rememberCoroutineScope()
         var isSyncing by remember { mutableStateOf(false) }
+        var pendingActivityMonth by remember { mutableStateOf<YearMonth?>(null) }
 
         val initialRoute = remember {
             if (appContainer.credentialStore.hasCredentials() ||
@@ -180,9 +184,21 @@ fun RupeeTrackApp(appContainer: AppContainer) {
                     )
                 }
                 composable(Routes.TRENDS) {
-                    ShellPlaceholderScreen(
-                        title = "Trends",
-                        subtitle = "Interactive 6-month spend bar chart and breakdown."
+                    val trendsViewModel: TrendsViewModel = viewModel(
+                        factory = TrendsViewModel.factory(appContainer)
+                    )
+                    TrendsScreen(
+                        viewModel = trendsViewModel,
+                        onViewMonthTransactions = { selectedMonth ->
+                            pendingActivityMonth = selectedMonth
+                            navController.navigate(Routes.ACTIVITY) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
                     )
                 }
                 composable(Routes.ACTIVITY) {

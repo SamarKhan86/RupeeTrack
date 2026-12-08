@@ -315,14 +315,14 @@ Source spec: `SPEC.md`
 **Description:** Build Screen 3 (`TrendsScreen` + `TrendsViewModel`) with the 6-month vertical bar chart (`Tap a bar to inspect`), interactive month selection updating the `<Selected Month> Breakdown` card (`% vs prior month`, `Total ₹X`, donut chart, category list), `View <Selected Month> Transactions →` navigation into Activity pre-filtered to that month, `<Selected Month> Budget` progress card, and 3 stat tiles (`Daily Avg`, `Top Spend`, `UPI Share`).
 
 **Acceptance criteria:**
-- [ ] Tapping any of the 6 month bars highlights that bar and updates breakdown, budget progress, `Daily Avg`, `Top Spend`, and `UPI Share` for the selected month.
-- [ ] `View <Selected Month> Transactions →` navigates directly to **Activity** with that month pre-selected.
-- [ ] Excludes `CREDIT` and `isExcludedFromSpend == true` transactions from all spend bars and metrics.
+- [x] Tapping any of the 6 month bars highlights that bar and updates breakdown, budget progress, `Daily Avg`, `Top Spend`, and `UPI Share` for the selected month.
+- [x] `View <Selected Month> Transactions →` navigates directly to **Activity** with that month pre-selected.
+- [x] Excludes `CREDIT` and `isExcludedFromSpend == true` transactions from all spend bars and metrics.
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.ui.TrendsViewModelTest"`
-- [ ] Build succeeds: `.\gradlew.bat assembleDebug`
-- [ ] Manual check: Verify tapping past month bars updates all cards and navigates to filtered Activity.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.ui.TrendsViewModelTest"`
+- [x] Build succeeds: `.\gradlew.bat assembleDebug`
+- [x] Manual check: Verify tapping past month bars updates all cards and navigates to filtered Activity.
 
 **Dependencies:** Task 9, Task 11
 
