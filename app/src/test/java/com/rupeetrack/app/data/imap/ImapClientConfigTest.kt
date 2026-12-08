@@ -3,6 +3,7 @@ package com.rupeetrack.app.data.imap
 import com.rupeetrack.app.data.prefs.ImapCredentials
 import jakarta.mail.FetchProfile
 import jakarta.mail.UIDFolder
+import org.eclipse.angus.mail.imap.IMAPFolder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,11 +34,12 @@ class ImapClientConfigTest {
     }
 
     @Test
-    fun `buildHdfcFetchProfile batches envelope uid and Message-ID header`() {
+    fun `buildHdfcFetchProfile batches envelope uid full message and Message-ID header`() {
         val profile = client.buildHdfcFetchProfile()
 
         assertTrue(profile.contains(FetchProfile.Item.ENVELOPE))
         assertTrue(profile.contains(UIDFolder.FetchProfileItem.UID))
+        assertTrue(profile.contains(IMAPFolder.FetchProfileItem.MESSAGE))
         assertTrue(profile.headerNames.contains("Message-ID"))
     }
 

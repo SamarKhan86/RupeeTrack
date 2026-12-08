@@ -33,7 +33,9 @@ class AppContainer(context: Context) {
     }
 
     val imapClient: JakartaImapClient by lazy {
-        JakartaImapClient()
+        JakartaImapClient(
+            logger = { msg -> android.util.Log.d("RupeeTrackIMAP", msg) }
+        )
     }
 
     val syncCoordinator: SyncCoordinator by lazy {

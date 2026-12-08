@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.eclipse.angus.mail.imap.IMAPFolder
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.time.Instant
@@ -103,14 +104,18 @@ interface ImapClient {
  * Always opens folders with [Folder.READ_ONLY] and `mail.imaps.peek = true` so
  * messages on the server are never marked read, moved, labeled, or deleted.
  */
-class JakartaImapClient : ImapClient {
+class JakartaImapClient(
+    private val logger: (String) -> Unit = {}
+) : ImapClient {
 
     override suspend fun testConnection(credentials: ImapCredentials): ImapConnectionTestResult =
         withContext(Dispatchers.IO) {
             val startNs = System.nanoTime()
             try {
+                logger("testConnection: connecting ${credentials.host}:${credentials.port}/${credentials.folder}")
                 openReadOnlyStore(credentials) { _, folder ->
                     val latencyMs = (System.nanoTime() - startNs) / 1_000_000L
+                    logger("testConnection: ok (${latencyMs}ms, count=${folder.messageCount})")
                     ImapConnectionTestResult(
                         success = true,
                         latencyMs = latencyMs,
@@ -119,6 +124,7 @@ class JakartaImapClient : ImapClient {
                 }
             } catch (t: Throwable) {
                 val latencyMs = (System.nanoTime() - startNs) / 1_000_000L
+                logger("testConnection: failed (${latencyMs}ms) ${t::class.java.simpleName}: ${t.message}")
                 ImapConnectionTestResult(
                     success = false,
                     latencyMs = latencyMs,
@@ -135,92 +141,107 @@ class JakartaImapClient : ImapClient {
         batchSize: Int,
         onBatch: suspend (List<RawEmailMessage>) -> Unit
     ): ImapFetchResult = withContext(Dispatchers.IO) {
-        openReadOnlyStore(credentials) { _, folder ->
-            val uidFolder = folder as? UIDFolder
-                ?: throw IllegalStateException("IMAP folder '${credentials.folder}' does not support UIDs")
+        logger("fetchHdfcAlerts: connecting ${credentials.host}:${credentials.port}/${credentials.folder} (lastUid=$lastSyncedUid)")
+        try {
+            openReadOnlyStore(credentials) { _, folder ->
+                val uidFolder = folder as? UIDFolder
+                    ?: throw IllegalStateException("IMAP folder '${credentials.folder}' does not support UIDs")
 
-            val serverUidValidity = uidFolder.uidValidity
-            val strategy = computeFetchStrategy(
-                storedUidValidity = storedUidValidity,
-                lastSyncedUid = lastSyncedUid,
-                serverUidValidity = serverUidValidity,
-                nowEpochMs = nowEpochMs
-            )
+                val serverUidValidity = uidFolder.uidValidity
+                val strategy = computeFetchStrategy(
+                    storedUidValidity = storedUidValidity,
+                    lastSyncedUid = lastSyncedUid,
+                    serverUidValidity = serverUidValidity,
+                    nowEpochMs = nowEpochMs
+                )
 
-            val candidateMessages: Array<Message> = when (strategy) {
-                is ImapFetchStrategy.InitialSixMonths -> {
-                    val searchTerm = AndTerm(
-                        SentDateTerm(ComparisonTerm.GE, Date(strategy.sinceDateEpochMs)),
-                        hdfcSenderTerm()
-                    )
-                    folder.search(searchTerm)
-                }
-                is ImapFetchStrategy.FallbackThirtyDays -> {
-                    val searchTerm = AndTerm(
-                        SentDateTerm(ComparisonTerm.GE, Date(strategy.sinceDateEpochMs)),
-                        hdfcSenderTerm()
-                    )
-                    folder.search(searchTerm)
-                }
-                is ImapFetchStrategy.IncrementalByUid -> {
-                    val range = uidFolder.getMessagesByUID(strategy.minUid, UIDFolder.LASTUID)
-                    if (range.isEmpty()) {
-                        emptyArray()
-                    } else {
-                        folder.search(hdfcSenderTerm(), range)
+                val searchStartNs = System.nanoTime()
+                val candidateMessages: Array<Message> = when (strategy) {
+                    is ImapFetchStrategy.InitialSixMonths -> {
+                        val searchTerm = AndTerm(
+                            SentDateTerm(ComparisonTerm.GE, Date(strategy.sinceDateEpochMs)),
+                            hdfcSenderTerm()
+                        )
+                        folder.search(searchTerm)
+                    }
+                    is ImapFetchStrategy.FallbackThirtyDays -> {
+                        val searchTerm = AndTerm(
+                            SentDateTerm(ComparisonTerm.GE, Date(strategy.sinceDateEpochMs)),
+                            hdfcSenderTerm()
+                        )
+                        folder.search(searchTerm)
+                    }
+                    is ImapFetchStrategy.IncrementalByUid -> {
+                        val range = uidFolder.getMessagesByUID(strategy.minUid, UIDFolder.LASTUID)
+                        if (range.isEmpty()) {
+                            emptyArray()
+                        } else {
+                            folder.search(hdfcSenderTerm(), range)
+                        }
                     }
                 }
-            }
+                val searchMs = (System.nanoTime() - searchStartNs) / 1_000_000L
+                logger("fetchHdfcAlerts: strategy=${strategy::class.simpleName} matched=${candidateMessages.size} (${searchMs}ms)")
 
-            val allParsedMessages = mutableListOf<RawEmailMessage>()
-            var highestUid: Long? = lastSyncedUid
+                val allParsedMessages = mutableListOf<RawEmailMessage>()
+                var highestUid: Long? = lastSyncedUid
 
-            if (candidateMessages.isNotEmpty()) {
-                val metadataProfile = buildHdfcFetchProfile()
-                val chunkSize = batchSize.coerceAtLeast(1)
-                val newestFirstCandidates = orderCandidatesNewestFirst(candidateMessages.toList())
+                if (candidateMessages.isNotEmpty()) {
+                    val metadataProfile = buildHdfcFetchProfile()
+                    val chunkSize = batchSize.coerceAtLeast(1)
+                    val chunks = orderCandidatesNewestFirst(candidateMessages.toList()).chunked(chunkSize)
 
-                for (chunk in newestFirstCandidates.chunked(chunkSize)) {
-                    currentCoroutineContext().ensureActive()
-                    folder.fetch(chunk.toTypedArray(), metadataProfile)
-
-                    val sortedChunk = sortNewestFirst(
-                        items = chunk.map { msg ->
-                            val sentMs = (msg.sentDate ?: msg.receivedDate)?.time ?: 0L
-                            Triple(msg, sentMs, uidFolder.getUID(msg))
-                        },
-                        sentEpochMs = { it.second },
-                        uid = { it.third }
-                    )
-
-                    val batchMessages = mutableListOf<RawEmailMessage>()
-                    for ((msg, _, uid) in sortedChunk) {
+                    for ((index, chunk) in chunks.withIndex()) {
                         currentCoroutineContext().ensureActive()
-                        if (highestUid == null || uid > highestUid) {
-                            highestUid = uid
+                        val batchNum = index + 1
+                        val fetchStartNs = System.nanoTime()
+                        logger("fetchHdfcAlerts: batch $batchNum/${chunks.size} fetching ${chunk.size} msgs")
+                        folder.fetch(chunk.toTypedArray(), metadataProfile)
+                        val fetchMs = (System.nanoTime() - fetchStartNs) / 1_000_000L
+                        logger("fetchHdfcAlerts: batch $batchNum/${chunks.size} fetched (${fetchMs}ms)")
+
+                        val sortedChunk = sortNewestFirst(
+                            items = chunk.map { msg ->
+                                val sentMs = (msg.sentDate ?: msg.receivedDate)?.time ?: 0L
+                                Triple(msg, sentMs, uidFolder.getUID(msg))
+                            },
+                            sentEpochMs = { it.second },
+                            uid = { it.third }
+                        )
+
+                        val batchMessages = mutableListOf<RawEmailMessage>()
+                        for ((msg, _, uid) in sortedChunk) {
+                            currentCoroutineContext().ensureActive()
+                            if (highestUid == null || uid > highestUid) {
+                                highestUid = uid
+                            }
+                            try {
+                                batchMessages.add(toRawEmailMessage(msg, uid))
+                            } catch (t: Throwable) {
+                                if (t is CancellationException) throw t
+                                if (!folder.isOpen || isConnectionFailure(t)) throw t
+                                logger("fetchHdfcAlerts: skipped malformed uid=$uid (${t::class.java.simpleName}: ${t.message})")
+                            }
                         }
-                        try {
-                            batchMessages.add(toRawEmailMessage(msg, uid))
-                        } catch (t: Throwable) {
-                            if (t is CancellationException) throw t
-                            if (!folder.isOpen || isConnectionFailure(t)) throw t
-                            // Skip malformed MIME/HTML message so one bad alert never stalls backfill.
+                        if (batchMessages.isNotEmpty()) {
+                            allParsedMessages.addAll(batchMessages)
+                            onBatch(batchMessages)
                         }
-                    }
-                    if (batchMessages.isNotEmpty()) {
-                        allParsedMessages.addAll(batchMessages)
-                        onBatch(batchMessages)
                     }
                 }
-            }
 
-            ImapFetchResult(
-                uidValidity = serverUidValidity,
-                highestUid = highestUid,
-                messages = allParsedMessages,
-                isInitialSync = strategy is ImapFetchStrategy.InitialSixMonths,
-                usedFallback30DayWindow = strategy is ImapFetchStrategy.FallbackThirtyDays
-            )
+                logger("fetchHdfcAlerts: complete total=${allParsedMessages.size} highestUid=$highestUid")
+                ImapFetchResult(
+                    uidValidity = serverUidValidity,
+                    highestUid = highestUid,
+                    messages = allParsedMessages,
+                    isInitialSync = strategy is ImapFetchStrategy.InitialSixMonths,
+                    usedFallback30DayWindow = strategy is ImapFetchStrategy.FallbackThirtyDays
+                )
+            }
+        } catch (t: Throwable) {
+            logger("fetchHdfcAlerts: error ${t::class.java.simpleName}: ${t.message}")
+            throw t
         }
     }
 
@@ -273,6 +294,7 @@ class JakartaImapClient : ImapClient {
         FetchProfile().apply {
             add(FetchProfile.Item.ENVELOPE)
             add(UIDFolder.FetchProfileItem.UID)
+            add(IMAPFolder.FetchProfileItem.MESSAGE)
             add("Message-ID")
         }
 
@@ -312,10 +334,10 @@ class JakartaImapClient : ImapClient {
     private fun extractBodyParts(part: Part, out: BodyParts) {
         when {
             part.isMimeType("text/plain") && out.textBody == null -> {
-                out.textBody = part.content as? String
+                out.textBody = readTextPart(part)
             }
             part.isMimeType("text/html") && out.htmlBody == null -> {
-                out.htmlBody = part.content as? String
+                out.htmlBody = readTextPart(part)
             }
             part.isMimeType("multipart/*") -> {
                 val multipart = part.content as? Multipart ?: return
@@ -324,6 +346,12 @@ class JakartaImapClient : ImapClient {
                 }
             }
         }
+    }
+
+    private fun readTextPart(part: Part): String? {
+        val content = runCatching { part.content }.getOrNull()
+        if (content is String) return content
+        return part.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
 
     private fun isConnectionFailure(error: Throwable): Boolean {
@@ -348,6 +376,6 @@ class JakartaImapClient : ImapClient {
         private const val READ_TIMEOUT_MS = "30000"
         private const val WRITE_TIMEOUT_MS = "15000"
         private const val FETCH_SIZE_BYTES = "1048576"
-        const val DEFAULT_BATCH_SIZE = 50
+        const val DEFAULT_BATCH_SIZE = 20
     }
 }
