@@ -3,6 +3,7 @@ package com.rupeetrack.app.data.imap
 import com.rupeetrack.app.data.prefs.ImapCredentials
 import com.rupeetrack.app.domain.model.RawEmailMessage
 import jakarta.mail.Address
+import jakarta.mail.FetchProfile
 import jakarta.mail.Folder
 import jakarta.mail.Message
 import jakarta.mail.Multipart
@@ -149,6 +150,10 @@ class JakartaImapClient : ImapClient {
                 }
             }
 
+            if (candidateMessages.isNotEmpty()) {
+                folder.fetch(candidateMessages, buildHdfcFetchProfile())
+            }
+
             val parsedMessages = candidateMessages
                 .map { msg -> msg to uidFolder.getUID(msg) }
                 .sortedBy { it.second }
@@ -171,16 +176,7 @@ class JakartaImapClient : ImapClient {
         credentials: ImapCredentials,
         block: (jakarta.mail.Store, Folder) -> T
     ): T {
-        val props = Properties().apply {
-            put("mail.store.protocol", "imaps")
-            put("mail.imaps.host", credentials.host)
-            put("mail.imaps.port", credentials.port.toString())
-            put("mail.imaps.ssl.enable", credentials.useSsl.toString())
-            put("mail.imaps.peek", "true")
-            put("mail.imaps.connectiontimeout", TIMEOUT_MS)
-            put("mail.imaps.timeout", TIMEOUT_MS)
-            put("mail.imaps.writetimeout", TIMEOUT_MS)
-        }
+        val props = buildImapProperties(credentials)
 
         val session = Session.getInstance(props)
         val store = session.getStore("imaps")
@@ -205,6 +201,27 @@ class JakartaImapClient : ImapClient {
             }
         }
     }
+
+    internal fun buildImapProperties(credentials: ImapCredentials): Properties =
+        Properties().apply {
+            put("mail.store.protocol", "imaps")
+            put("mail.imaps.host", credentials.host)
+            put("mail.imaps.port", credentials.port.toString())
+            put("mail.imaps.ssl.enable", credentials.useSsl.toString())
+            put("mail.imaps.peek", "true")
+            put("mail.imaps.partialfetch", "false")
+            put("mail.imaps.fetchsize", FETCH_SIZE_BYTES)
+            put("mail.imaps.connectiontimeout", TIMEOUT_MS)
+            put("mail.imaps.timeout", TIMEOUT_MS)
+            put("mail.imaps.writetimeout", TIMEOUT_MS)
+        }
+
+    internal fun buildHdfcFetchProfile(): FetchProfile =
+        FetchProfile().apply {
+            add(FetchProfile.Item.ENVELOPE)
+            add(UIDFolder.FetchProfileItem.UID)
+            add("Message-ID")
+        }
 
     private fun hdfcSenderTerm(): SearchTerm = OrTerm(
         FromStringTerm(PRIMARY_HDFC_SENDER),
@@ -260,5 +277,6 @@ class JakartaImapClient : ImapClient {
         private const val PRIMARY_HDFC_SENDER = "alerts@hdfcbank.bank.in"
         private const val LEGACY_HDFC_SENDER = "alerts@hdfcbank.net"
         private const val TIMEOUT_MS = "15000"
+        private const val FETCH_SIZE_BYTES = "1048576"
     }
 }
