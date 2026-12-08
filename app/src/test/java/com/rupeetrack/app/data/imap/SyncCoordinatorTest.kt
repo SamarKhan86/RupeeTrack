@@ -14,6 +14,7 @@ import com.rupeetrack.app.domain.model.Category
 import com.rupeetrack.app.domain.model.PaymentMethod
 import com.rupeetrack.app.domain.model.RawEmailMessage
 import com.rupeetrack.app.domain.model.TransactionDirection
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +22,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -322,6 +325,171 @@ class SyncCoordinatorTest {
         assertEquals("hostel", preserved.tagsCsv)
     }
 
+    @Test
+    fun `interrupted backfill preserves first batch and keeps lastSyncedUid unadvanced until full completion`() = runTest {
+        val txDao = FakeTransactionDao()
+        val ruleDao = FakeMerchantRuleDao()
+        val snapshotDao = FakeBalanceSnapshotDao()
+        val syncStateDao = FakeSyncStateDao()
+
+        val msgBatch1 = RawEmailMessage(
+            messageId = "<upi-b1@hdfcbank.bank.in>",
+            imapUid = 20L,
+            from = "alerts@hdfcbank.bank.in",
+            subject = "You have done a UPI txn. Check details!",
+            sentEpochMs = istEpochMs(2026, 12, 8, 12, 0),
+            textBody = "Rs. 120.00 is debited from your account ending 6885 towards VPA a@ybl (SWIGGY) on 08-12-26. UPI transaction reference no: 111111111111."
+        )
+        val msgBatch2 = RawEmailMessage(
+            messageId = "<upi-b2@hdfcbank.bank.in>",
+            imapUid = 10L,
+            from = "alerts@hdfcbank.bank.in",
+            subject = "You have done a UPI txn. Check details!",
+            sentEpochMs = istEpochMs(2026, 12, 1, 12, 0),
+            textBody = "Rs. 240.00 is debited from your account ending 6885 towards VPA b@ybl (ZOMATO) on 01-12-26. UPI transaction reference no: 222222222222."
+        )
+
+        var shouldFailSecondBatch = true
+        val streamingClient = object : ImapClient {
+            override suspend fun testConnection(credentials: ImapCredentials) =
+                ImapConnectionTestResult(true, 10L, 2)
+
+            override suspend fun fetchHdfcAlerts(
+                credentials: ImapCredentials,
+                storedUidValidity: Long?,
+                lastSyncedUid: Long?,
+                nowEpochMs: Long,
+                batchSize: Int,
+                onBatch: suspend (List<RawEmailMessage>) -> Unit
+            ): ImapFetchResult {
+                onBatch(listOf(msgBatch1))
+                if (shouldFailSecondBatch) {
+                    throw IllegalStateException("Network dropped on batch 2")
+                }
+                onBatch(listOf(msgBatch2))
+                return ImapFetchResult(
+                    uidValidity = 900L,
+                    highestUid = 20L,
+                    messages = listOf(msgBatch1, msgBatch2),
+                    isInitialSync = true,
+                    usedFallback30DayWindow = false
+                )
+            }
+        }
+
+        val coordinator = SyncCoordinator(
+            imapClient = streamingClient,
+            credentialStore = FakeImapCredentialStore(
+                ImapCredentials("imap.gmail.com", 993, "INBOX", "user@gmail.com", "pass")
+            ),
+            transactionDao = txDao,
+            merchantRuleDao = ruleDao,
+            balanceSnapshotDao = snapshotDao,
+            syncStateDao = syncStateDao,
+            clock = { istEpochMs(2026, 12, 8, 13, 0) }
+        )
+
+        // First attempt fails on batch 2
+        var failed = false
+        try {
+            coordinator.syncNow()
+        } catch (_: IllegalStateException) {
+            failed = true
+        }
+        assertTrue(failed)
+        assertFalse(coordinator.isSyncing.value)
+        // Batch 1 is already persisted in Room, and lastSyncedUid is NOT advanced
+        assertEquals(1, txDao.getAll().size)
+        assertNull(syncStateDao.get())
+
+        // Retry succeeds: batch 1 deduplicated, batch 2 inserted, lastSyncedUid advanced
+        shouldFailSecondBatch = false
+        val retryResult = coordinator.syncNow()
+        assertEquals(1, retryResult.newTransactionsCount)
+        assertEquals(1, retryResult.duplicateSkippedCount)
+        assertEquals(2, txDao.getAll().size)
+        assertEquals(20L, syncStateDao.get()?.lastSyncedUid)
+        assertFalse(coordinator.isSyncing.value)
+    }
+
+    @Test
+    fun `startInitialSyncAndContinueInBackground returns after first batch while backfill keeps isSyncing true`() = runTest {
+        val txDao = FakeTransactionDao()
+        val ruleDao = FakeMerchantRuleDao()
+        val snapshotDao = FakeBalanceSnapshotDao()
+        val syncStateDao = FakeSyncStateDao()
+
+        val msgBatch1 = RawEmailMessage(
+            messageId = "<upi-stream-1@hdfcbank.bank.in>",
+            imapUid = 50L,
+            from = "alerts@hdfcbank.bank.in",
+            subject = "You have done a UPI txn. Check details!",
+            sentEpochMs = istEpochMs(2026, 12, 8, 12, 0),
+            textBody = "Rs. 150.00 is debited from your account ending 6885 towards VPA a@ybl (BLINKIT) on 08-12-26. UPI transaction reference no: 333333333333."
+        )
+        val msgBatch2 = RawEmailMessage(
+            messageId = "<upi-stream-2@hdfcbank.bank.in>",
+            imapUid = 40L,
+            from = "alerts@hdfcbank.bank.in",
+            subject = "You have done a UPI txn. Check details!",
+            sentEpochMs = istEpochMs(2026, 11, 15, 12, 0),
+            textBody = "Rs. 300.00 is debited from your account ending 6885 towards VPA b@ybl (UBER) on 15-11-26. UPI transaction reference no: 444444444444."
+        )
+
+        val allowBatch2 = CompletableDeferred<Unit>()
+        val streamingClient = object : ImapClient {
+            override suspend fun testConnection(credentials: ImapCredentials) =
+                ImapConnectionTestResult(true, 10L, 2)
+
+            override suspend fun fetchHdfcAlerts(
+                credentials: ImapCredentials,
+                storedUidValidity: Long?,
+                lastSyncedUid: Long?,
+                nowEpochMs: Long,
+                batchSize: Int,
+                onBatch: suspend (List<RawEmailMessage>) -> Unit
+            ): ImapFetchResult {
+                onBatch(listOf(msgBatch1))
+                allowBatch2.await()
+                onBatch(listOf(msgBatch2))
+                return ImapFetchResult(
+                    uidValidity = 901L,
+                    highestUid = 50L,
+                    messages = listOf(msgBatch1, msgBatch2),
+                    isInitialSync = true,
+                    usedFallback30DayWindow = false
+                )
+            }
+        }
+
+        val coordinator = SyncCoordinator(
+            imapClient = streamingClient,
+            credentialStore = FakeImapCredentialStore(
+                ImapCredentials("imap.gmail.com", 993, "INBOX", "user@gmail.com", "pass")
+            ),
+            transactionDao = txDao,
+            merchantRuleDao = ruleDao,
+            balanceSnapshotDao = snapshotDao,
+            syncStateDao = syncStateDao,
+            clock = { istEpochMs(2026, 12, 8, 13, 0) }
+        )
+
+        coordinator.startInitialSyncAndContinueInBackground(this)
+
+        // Returned immediately after batch 1 while batch 2 is still pending
+        assertEquals(1, txDao.getAll().size)
+        assertTrue(coordinator.isSyncing.value)
+        assertNull(syncStateDao.get())
+
+        // Release batch 2 and let background job finish
+        allowBatch2.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2, txDao.getAll().size)
+        assertFalse(coordinator.isSyncing.value)
+        assertEquals(50L, syncStateDao.get()?.lastSyncedUid)
+    }
+
     private class FakeImapClient(
         private val fetchResult: ImapFetchResult
     ) : ImapClient {
@@ -332,7 +500,9 @@ class SyncCoordinatorTest {
             credentials: ImapCredentials,
             storedUidValidity: Long?,
             lastSyncedUid: Long?,
-            nowEpochMs: Long
+            nowEpochMs: Long,
+            batchSize: Int,
+            onBatch: suspend (List<RawEmailMessage>) -> Unit
         ): ImapFetchResult = fetchResult
     }
 

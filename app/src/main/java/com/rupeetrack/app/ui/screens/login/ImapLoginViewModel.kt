@@ -235,7 +235,11 @@ class ImapLoginViewModel(
                         imapClient = appContainer.imapClient,
                         credentialStore = appContainer.credentialStore,
                         userPreferencesStore = appContainer.userPreferencesStore,
-                        syncAction = { appContainer.syncCoordinator.syncNow() },
+                        syncAction = {
+                            appContainer.syncCoordinator.startInitialSyncAndContinueInBackground(
+                                appContainer.appScope
+                            )
+                        },
                         seedDemoAction = { appContainer.demoDataSeeder.seedIfEmpty() }
                     ) as T
                 }

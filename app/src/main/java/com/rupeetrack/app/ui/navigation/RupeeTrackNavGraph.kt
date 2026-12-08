@@ -60,7 +60,7 @@ fun RupeeTrackApp(appContainer: AppContainer) {
         val currentRoute = backStackEntry?.destination?.route
         val snackbarHostState = remember { SnackbarHostState() }
         val coroutineScope = rememberCoroutineScope()
-        var isSyncing by remember { mutableStateOf(false) }
+        val isSyncing by appContainer.syncCoordinator.isSyncing.collectAsStateWithLifecycle()
         var pendingActivityMonth by remember { mutableStateOf<YearMonth?>(null) }
 
         val detailViewModel: TransactionDetailViewModel = viewModel(
@@ -108,19 +108,20 @@ fun RupeeTrackApp(appContainer: AppContainer) {
                         onToggleTheme = { appContainer.userPreferencesStore.toggleThemeMode() },
                         onSyncClick = {
                             if (credentials != null && !isSyncing) {
-                                isSyncing = true
-                                coroutineScope.launch {
+                                appContainer.appScope.launch {
                                     try {
                                         val result = appContainer.syncCoordinator.syncNow()
-                                        snackbarHostState.showSnackbar(
-                                            "Synced ${result.newTransactionsCount} new alerts"
-                                        )
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                "Synced ${result.newTransactionsCount} new alerts"
+                                            )
+                                        }
                                     } catch (t: Throwable) {
-                                        snackbarHostState.showSnackbar(
-                                            t.message ?: "IMAP sync failed"
-                                        )
-                                    } finally {
-                                        isSyncing = false
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                t.message ?: "IMAP sync failed"
+                                            )
+                                        }
                                     }
                                 }
                             }

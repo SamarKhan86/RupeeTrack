@@ -8,12 +8,17 @@ import com.rupeetrack.app.data.local.RupeeTrackDatabase
 import com.rupeetrack.app.data.prefs.EncryptedImapCredentialStore
 import com.rupeetrack.app.data.prefs.SharedPreferencesUserPreferencesStore
 import com.rupeetrack.app.data.repository.RuleRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Lightweight manual dependency container scoped to the application context.
  */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
+
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val database: RupeeTrackDatabase by lazy {
         RupeeTrackDatabase.build(appContext)

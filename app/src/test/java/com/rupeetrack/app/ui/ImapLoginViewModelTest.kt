@@ -246,7 +246,9 @@ class ImapLoginViewModelTest {
             credentials: ImapCredentials,
             storedUidValidity: Long?,
             lastSyncedUid: Long?,
-            nowEpochMs: Long
+            nowEpochMs: Long,
+            batchSize: Int,
+            onBatch: suspend (List<com.rupeetrack.app.domain.model.RawEmailMessage>) -> Unit
         ): ImapFetchResult {
             throw UnsupportedOperationException("Not used in ImapLoginViewModelTest")
         }
