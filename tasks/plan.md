@@ -74,5 +74,5 @@ RupeeTrack is a 100% on-device native Android personal finance tracker (Kotlin +
 
 ## Open Questions
 
-- Confirm package ID (`com.rupeetrack.app`) and whether `android-35` SDK platform may be downloaded automatically via Gradle/sdkmanager during Task 1.
+- ~~Confirm package ID (`com.rupeetrack.app`) and whether `android-35` SDK platform may be downloaded automatically via Gradle/sdkmanager during Task 1.~~ — Approved: `com.rupeetrack.app` and automatic `android-35` SDK download via Gradle/sdkmanager.
 - ~~Confirm JDK 17/21 availability~~ — Resolved: Adoptium JDK 17 (`C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot`) is installed and configured in `gradle.properties` (no JDK 21 was found; Android Studio's `jbr` is JDK 25).
