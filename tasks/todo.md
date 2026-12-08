@@ -37,16 +37,16 @@ Source spec: `SPEC.md`
 **Description:** Implement core pure-Kotlin domain models (`TransactionDirection`, `PaymentMethod`, `Category`, `SnapshotSource`, `ParsedEmailResult`) and `HdfcEmailParser` covering sender pre-filtering (`alerts@hdfcbank.bank.in`, `alerts@hdfcbank.net`), Jsoup HTML/plain-text normalization, and Templates A–E, verified with unit tests reproducing all 7 fixtures in `./HDFC_example_mails/`.
 
 **Acceptance criteria:**
-- [ ] `upi_debit.pdf`, `upi_debit_example2.pdf`, and `upi_debit_example3.pdf` parse as `UPI` `DEBIT` with exact paise (`Long`), `accountLast4`, `vpa`, `merchantName`, `referenceNo`, and `Date`-header time-of-day.
-- [ ] `card_debit.pdf` parses as `DEBIT_CARD` `DEBIT` (`DISCORD* TEMPORARYAUTH`, `9213L` paise, card `4794`, exact IST timestamp `25 Nov, 2026 00:32:53`).
-- [ ] `deposit.pdf` parses as `CREDIT` (`+1000000L` paise, sender `SAROJ KHAN`, ref `CNRBH00179597291`) AND emits a `BalanceSnapshot` (`1020602L` paise).
-- [ ] `weekly_balance_update.pdf` emits only a `BalanceSnapshot` (`791952L` paise, `accountLast4 = "6885"`, `07-DEC-26` `23:59:59` IST) with zero transaction rows.
-- [ ] `unsuccessful_payment_alert_not_to_be_tracked.pdf` is ignored completely (returns `Ignored` / `null`).
+- [x] `upi_debit.pdf`, `upi_debit_example2.pdf`, and `upi_debit_example3.pdf` parse as `UPI` `DEBIT` with exact paise (`Long`), `accountLast4`, `vpa`, `merchantName`, `referenceNo`, and `Date`-header time-of-day.
+- [x] `card_debit.pdf` parses as `DEBIT_CARD` `DEBIT` (`DISCORD* TEMPORARYAUTH`, `9213L` paise, card `4794`, exact IST timestamp `25 Nov, 2026 00:32:53`).
+- [x] `deposit.pdf` parses as `CREDIT` (`+1000000L` paise, sender `SAROJ KHAN`, ref `CNRBH00179597291`) AND emits a `BalanceSnapshot` (`1020602L` paise).
+- [x] `weekly_balance_update.pdf` emits only a `BalanceSnapshot` (`791952L` paise, `accountLast4 = "6885"`, `07-DEC-26` `23:59:59` IST) with zero transaction rows.
+- [x] `unsuccessful_payment_alert_not_to_be_tracked.pdf` is ignored completely (returns `Ignored` / `null`).
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.domain.HdfcEmailParserTest"`
-- [ ] Build succeeds: `.\gradlew.bat compileDebugKotlin`
-- [ ] Manual check: Confirm zero Android framework imports in `HdfcEmailParser.kt`.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.domain.HdfcEmailParserTest"`
+- [x] Build succeeds: `.\gradlew.bat compileDebugKotlin`
+- [x] Manual check: Confirm zero Android framework imports in `HdfcEmailParser.kt`.
 
 **Dependencies:** Task 1
 
