@@ -205,7 +205,7 @@ class TransactionDetailViewModel(
         if (current.isSaving) return
 
         val keywords = current.keywordInput.trim()
-        if (keywords.isEmpty()) {
+        if (keywords.split(',').none { it.trim().isNotEmpty() }) {
             _quickTagState.update { it?.copy(errorMessage = "Enter at least one merchant keyword") }
             return
         }

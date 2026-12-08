@@ -90,7 +90,6 @@ fun HomeScreen(
 
     val colors = RupeeTrackTheme.colors
     val shapes = RupeeTrackTheme.shapes
-    val typography = RupeeTrackTheme.typography
 
     Column(
         modifier = Modifier

@@ -30,7 +30,6 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.ZonedDateTime
 
 class SyncCoordinatorTest {
 
@@ -488,6 +487,141 @@ class SyncCoordinatorTest {
         assertEquals(2, txDao.getAll().size)
         assertFalse(coordinator.isSyncing.value)
         assertEquals(50L, syncStateDao.get()?.lastSyncedUid)
+    }
+
+    @Test
+    fun `cancelActiveSync cancels background backfill without advancing lastSyncedUid and resets isSyncing`() = runTest {
+        val txDao = FakeTransactionDao()
+        val syncStateDao = FakeSyncStateDao()
+
+        val msgBatch1 = RawEmailMessage(
+            messageId = "<upi-cancel-1@hdfcbank.bank.in>",
+            imapUid = 50L,
+            from = "alerts@hdfcbank.bank.in",
+            subject = "You have done a UPI txn. Check details!",
+            sentEpochMs = istEpochMs(2026, 12, 8, 12, 0),
+            textBody = "Rs. 150.00 is debited from your account ending 6885 towards VPA a@ybl (BLINKIT) on 08-12-26. UPI transaction reference no: 555555555551."
+        )
+        val msgBatch2 = RawEmailMessage(
+            messageId = "<upi-cancel-2@hdfcbank.bank.in>",
+            imapUid = 40L,
+            from = "alerts@hdfcbank.bank.in",
+            subject = "You have done a UPI txn. Check details!",
+            sentEpochMs = istEpochMs(2026, 11, 15, 12, 0),
+            textBody = "Rs. 300.00 is debited from your account ending 6885 towards VPA b@ybl (UBER) on 15-11-26. UPI transaction reference no: 555555555552."
+        )
+
+        val allowBatch2 = CompletableDeferred<Unit>()
+        val streamingClient = object : ImapClient {
+            override suspend fun testConnection(credentials: ImapCredentials) =
+                ImapConnectionTestResult(true, 10L, 2)
+
+            override suspend fun fetchHdfcAlerts(
+                credentials: ImapCredentials,
+                storedUidValidity: Long?,
+                lastSyncedUid: Long?,
+                nowEpochMs: Long,
+                batchSize: Int,
+                onBatch: suspend (List<RawEmailMessage>) -> Unit
+            ): ImapFetchResult {
+                onBatch(listOf(msgBatch1))
+                allowBatch2.await()
+                onBatch(listOf(msgBatch2))
+                return ImapFetchResult(
+                    uidValidity = 901L,
+                    highestUid = 50L,
+                    messages = listOf(msgBatch1, msgBatch2),
+                    isInitialSync = true,
+                    usedFallback30DayWindow = false
+                )
+            }
+        }
+
+        val coordinator = SyncCoordinator(
+            imapClient = streamingClient,
+            credentialStore = FakeImapCredentialStore(
+                ImapCredentials("imap.gmail.com", 993, "INBOX", "user@gmail.com", "pass")
+            ),
+            transactionDao = txDao,
+            merchantRuleDao = FakeMerchantRuleDao(),
+            balanceSnapshotDao = FakeBalanceSnapshotDao(),
+            syncStateDao = syncStateDao,
+            clock = { istEpochMs(2026, 12, 8, 13, 0) }
+        )
+
+        coordinator.startInitialSyncAndContinueInBackground(this)
+        assertTrue(coordinator.isSyncing.value)
+
+        coordinator.cancelActiveSync()
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(coordinator.isSyncing.value)
+        assertNull(syncStateDao.get())
+        assertEquals(1, txDao.getAll().size)
+    }
+
+    @Test
+    fun `clearing credentials mid-sync aborts before writing SyncStateEntity`() = runTest {
+        val txDao = FakeTransactionDao()
+        val syncStateDao = FakeSyncStateDao()
+        val credStore = FakeImapCredentialStore(
+            ImapCredentials("imap.gmail.com", 993, "INBOX", "user@gmail.com", "pass")
+        )
+
+        val msg = RawEmailMessage(
+            messageId = "<upi-disconnect-1@hdfcbank.bank.in>",
+            imapUid = 60L,
+            from = "alerts@hdfcbank.bank.in",
+            subject = "You have done a UPI txn. Check details!",
+            sentEpochMs = istEpochMs(2026, 12, 8, 12, 0),
+            textBody = "Rs. 150.00 is debited from your account ending 6885 towards VPA a@ybl (BLINKIT) on 08-12-26. UPI transaction reference no: 666666666661."
+        )
+
+        val disconnectingClient = object : ImapClient {
+            override suspend fun testConnection(credentials: ImapCredentials) =
+                ImapConnectionTestResult(true, 10L, 1)
+
+            override suspend fun fetchHdfcAlerts(
+                credentials: ImapCredentials,
+                storedUidValidity: Long?,
+                lastSyncedUid: Long?,
+                nowEpochMs: Long,
+                batchSize: Int,
+                onBatch: suspend (List<RawEmailMessage>) -> Unit
+            ): ImapFetchResult {
+                credStore.clearCredentials()
+                onBatch(listOf(msg))
+                return ImapFetchResult(
+                    uidValidity = 902L,
+                    highestUid = 60L,
+                    messages = listOf(msg),
+                    isInitialSync = true,
+                    usedFallback30DayWindow = false
+                )
+            }
+        }
+
+        val coordinator = SyncCoordinator(
+            imapClient = disconnectingClient,
+            credentialStore = credStore,
+            transactionDao = txDao,
+            merchantRuleDao = FakeMerchantRuleDao(),
+            balanceSnapshotDao = FakeBalanceSnapshotDao(),
+            syncStateDao = syncStateDao,
+            clock = { istEpochMs(2026, 12, 8, 13, 0) }
+        )
+
+        var cancelled = false
+        try {
+            coordinator.syncNow()
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            cancelled = true
+        }
+
+        assertTrue(cancelled)
+        assertFalse(coordinator.isSyncing.value)
+        assertNull(syncStateDao.get())
+        assertEquals(0, txDao.getAll().size)
     }
 
     private class FakeImapClient(

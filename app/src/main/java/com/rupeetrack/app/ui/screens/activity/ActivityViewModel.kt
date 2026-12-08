@@ -68,13 +68,7 @@ class ActivityViewModel(
     }
 
     fun selectQuickFilter(quickFilter: ActivityQuickFilter) {
-        criteriaFlow.update {
-            if (quickFilter == ActivityQuickFilter.ALL) {
-                it.copy(quickFilter = ActivityQuickFilter.ALL, category = null)
-            } else {
-                it.copy(quickFilter = quickFilter, category = null)
-            }
-        }
+        criteriaFlow.update { it.copy(quickFilter = quickFilter, category = null) }
     }
 
     fun selectCategory(category: Category?) {

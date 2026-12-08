@@ -375,4 +375,46 @@ class HdfcEmailParserTest {
         val result = parser.parse(email)
         assertEquals(ParsedEmailResult.Ignored, result)
     }
+
+    @Test
+    fun `falls back to htmlBody when textBody is a non-blank stub`() {
+        val sentMs = istEpochMs("2026-12-01T22:48:00+05:30")
+        val email = RawEmailMessage(
+            messageId = "<stub-text-html@hdfcbank.bank.in>",
+            imapUid = 112L,
+            from = "alerts@hdfcbank.bank.in",
+            subject = "You have done a UPI txn. Check details!",
+            sentEpochMs = sentMs,
+            textBody = "Please view this message in an HTML-compatible email client.",
+            htmlBody = """
+                <html><body>
+                  <p>Rs.&nbsp;488.76 is debited from your account ending 6885 towards VPA
+                  *********1.bd@axisbank (Google Play) on 01-12-26.</p>
+                  <p>UPI transaction reference no.: 967763533356.</p>
+                </body></html>
+            """.trimIndent()
+        )
+
+        val result = parser.parse(email)
+        assertTrue(result is ParsedEmailResult.TransactionOnly)
+        val tx = (result as ParsedEmailResult.TransactionOnly).transaction
+        assertEquals(48876L, tx.originalAmountPaise)
+        assertEquals("Google Play", tx.merchantName)
+    }
+
+    @Test
+    fun `returns Ignored instead of throwing on malformed date in HDFC alert`() {
+        val sentMs = istEpochMs("2026-12-08T13:56:00+05:30")
+        val email = RawEmailMessage(
+            messageId = "<bad-date@hdfcbank.bank.in>",
+            imapUid = 113L,
+            from = "alerts@hdfcbank.bank.in",
+            subject = "You have done a UPI txn. Check details!",
+            sentEpochMs = sentMs,
+            textBody = "Rs.55.00 is debited from your account ending 6885 towards VPA ******9621@ybl (KIIT KAFE 9 A) on 99-99-99. UPI transaction reference no.: 634279779388."
+        )
+
+        val result = parser.parse(email)
+        assertEquals(ParsedEmailResult.Ignored, result)
+    }
 }

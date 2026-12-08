@@ -84,6 +84,7 @@ class RulesViewModel(
     private val userPreferencesStore: UserPreferencesStore,
     private val syncAction: suspend () -> Int,
     private val wipeLocalDataAction: suspend () -> Unit,
+    private val cancelActiveSyncAction: () -> Unit = {},
     private val ruleEngine: MerchantRuleEngine = MerchantRuleEngine(),
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val zoneId: ZoneId = ZoneId.of("Asia/Kolkata")
@@ -303,6 +304,7 @@ class RulesViewModel(
         val shouldWipe = localState.value.wipeDataOnDisconnect
         localState.update { it.copy(isDisconnectDialogOpen = false) }
         viewModelScope.launch {
+            cancelActiveSyncAction()
             credentialStore.clearCredentials()
             userPreferencesStore.setDemoMode(false)
             if (shouldWipe) {
@@ -373,7 +375,8 @@ class RulesViewModel(
                             appContainer.database.merchantRuleDao().deleteAll()
                             appContainer.database.balanceSnapshotDao().deleteAll()
                             appContainer.database.syncStateDao().deleteAll()
-                        }
+                        },
+                        cancelActiveSyncAction = { appContainer.syncCoordinator.cancelActiveSync() }
                     ) as T
                 }
             }

@@ -16,12 +16,18 @@ import com.rupeetrack.app.domain.model.ParsedTransaction
 import com.rupeetrack.app.domain.model.RawEmailMessage
 import com.rupeetrack.app.domain.parser.HdfcEmailParser
 import com.rupeetrack.app.domain.rules.MerchantRuleEngine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class SyncResult(
     val fetchedMessageCount: Int,
@@ -52,10 +58,19 @@ class SyncCoordinator(
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
 
+    private val syncMutex = Mutex()
+    @Volatile
+    private var activeBackgroundJob: Job? = null
+
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
-    suspend fun syncNow(onFirstBatchReady: (() -> Unit)? = null): SyncResult {
+    fun cancelActiveSync() {
+        activeBackgroundJob?.cancel()
+        activeBackgroundJob = null
+    }
+
+    suspend fun syncNow(onFirstBatchReady: (() -> Unit)? = null): SyncResult = syncMutex.withLock {
         val credentials = credentialStore.getCredentials()
             ?: throw IllegalStateException("IMAP credentials are not configured")
 
@@ -81,6 +96,10 @@ class SyncCoordinator(
             }
 
             suspend fun processBatch(batch: List<RawEmailMessage>) {
+                currentCoroutineContext().ensureActive()
+                if (!credentialStore.hasCredentials()) {
+                    throw CancellationException("IMAP disconnected during sync")
+                }
                 for (rawEmail in batch) {
                     when (val parsed = parser.parse(rawEmail)) {
                         is ParsedEmailResult.Ignored -> {
@@ -152,6 +171,10 @@ class SyncCoordinator(
 
             // Only advance lastSyncedUid after the entire sync completes so an interrupted
             // backfill safely resumes and relies on idempotent deduplication.
+            currentCoroutineContext().ensureActive()
+            if (!credentialStore.hasCredentials()) {
+                throw CancellationException("IMAP disconnected during sync")
+            }
             val updatedUid = fetchResult.highestUid ?: existingState?.lastSyncedUid
             syncStateDao.upsert(
                 SyncStateEntity(
@@ -163,7 +186,7 @@ class SyncCoordinator(
                 )
             )
 
-            return SyncResult(
+            return@withLock SyncResult(
                 fetchedMessageCount = fetchResult.messages.size,
                 newTransactionsCount = newTransactionsCount,
                 newSnapshotsCount = newSnapshotsCount,
@@ -185,7 +208,7 @@ class SyncCoordinator(
      */
     suspend fun startInitialSyncAndContinueInBackground(backgroundScope: CoroutineScope) {
         val firstBatchDone = CompletableDeferred<Unit>()
-        backgroundScope.launch {
+        val job = backgroundScope.launch {
             try {
                 syncNow(onFirstBatchReady = {
                     firstBatchDone.complete(Unit)
@@ -195,6 +218,12 @@ class SyncCoordinator(
                 if (!firstBatchDone.isCompleted) {
                     firstBatchDone.completeExceptionally(t)
                 }
+            }
+        }
+        activeBackgroundJob = job
+        job.invokeOnCompletion {
+            if (activeBackgroundJob === job) {
+                activeBackgroundJob = null
             }
         }
         firstBatchDone.await()

@@ -26,6 +26,7 @@ class ImapClientConfigTest {
         assertEquals("false", props.getProperty("mail.imaps.partialfetch"))
         assertEquals("1048576", props.getProperty("mail.imaps.fetchsize"))
         assertEquals("true", props.getProperty("mail.imaps.peek"))
+        assertEquals("true", props.getProperty("mail.imaps.ssl.checkserveridentity"))
     }
 
     @Test

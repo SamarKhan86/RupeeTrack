@@ -25,19 +25,34 @@ class HdfcEmailParser {
     fun parse(email: RawEmailMessage): ParsedEmailResult {
         if (!isAllowedSender(email.from)) return ParsedEmailResult.Ignored
 
-        val normalizedBody = normalizeBody(email.textBody, email.htmlBody)
-            ?: return ParsedEmailResult.Ignored
-
-        if (isUnsuccessfulAlert(email.subject, normalizedBody)) {
-            return ParsedEmailResult.Ignored
+        val textNormalized = normalizeWhitespace(email.textBody)
+        if (textNormalized != null) {
+            if (isUnsuccessfulAlert(email.subject, textNormalized)) {
+                return ParsedEmailResult.Ignored
+            }
+            parseNormalizedBody(email, textNormalized)?.let { return it }
         }
 
-        parseWeeklyBalanceUpdate(email, normalizedBody)?.let { return it }
-        parseDepositAlert(email, normalizedBody)?.let { return it }
-        parseUpiDebit(email, normalizedBody)?.let { return it }
-        parseDebitCardDebit(email, normalizedBody)?.let { return it }
+        val htmlText = email.htmlBody
+            ?.takeIf { it.isNotBlank() }
+            ?.let { Jsoup.parse(it).text() }
+        val htmlNormalized = normalizeWhitespace(htmlText)
+        if (htmlNormalized != null) {
+            if (isUnsuccessfulAlert(email.subject, htmlNormalized)) {
+                return ParsedEmailResult.Ignored
+            }
+            parseNormalizedBody(email, htmlNormalized)?.let { return it }
+        }
 
         return ParsedEmailResult.Ignored
+    }
+
+    private fun parseNormalizedBody(email: RawEmailMessage, body: String): ParsedEmailResult? {
+        parseWeeklyBalanceUpdate(email, body)?.let { return it }
+        parseDepositAlert(email, body)?.let { return it }
+        parseUpiDebit(email, body)?.let { return it }
+        parseDebitCardDebit(email, body)?.let { return it }
+        return null
     }
 
     private fun isAllowedSender(fromHeader: String): Boolean {
@@ -48,12 +63,8 @@ class HdfcEmailParser {
         return address in ALLOWED_SENDERS
     }
 
-    private fun normalizeBody(textBody: String?, htmlBody: String?): String? {
-        val rawText = when {
-            !textBody.isNullOrBlank() -> textBody
-            !htmlBody.isNullOrBlank() -> Jsoup.parse(htmlBody).text()
-            else -> return null
-        }
+    private fun normalizeWhitespace(rawText: String?): String? {
+        if (rawText.isNullOrBlank()) return null
         return rawText
             .replace('\u00A0', ' ')
             .replace(WHITESPACE_REGEX, " ")
@@ -73,8 +84,9 @@ class HdfcEmailParser {
     ): ParsedEmailResult.SnapshotOnly? {
         val match = WEEKLY_BALANCE_REGEX.find(body) ?: return null
         val accountLast4 = match.groupValues[1]
-        val amountPaise = parsePaise(match.groupValues[2])
-        val asOfDate = LocalDate.parse(match.groupValues[3], DD_MMM_YY_FORMATTER)
+        val amountPaise = parsePaiseOrNull(match.groupValues[2]) ?: return null
+        val asOfDate = runCatching { LocalDate.parse(match.groupValues[3], DD_MMM_YY_FORMATTER) }
+            .getOrNull() ?: return null
         val asOfEpochMs = asOfDate.atTime(23, 59, 59).atZone(IST).toInstant().toEpochMilli()
 
         return ParsedEmailResult.SnapshotOnly(
@@ -102,9 +114,10 @@ class HdfcEmailParser {
         val dateMatch = DEPOSIT_DATE_REGEX.find(body) ?: return null
         val refMatch = DEPOSIT_REFERENCE_REGEX.find(body)
 
-        val amountPaise = parsePaise(amountMatch.groupValues[1])
+        val amountPaise = parsePaiseOrNull(amountMatch.groupValues[1]) ?: return null
         val accountLast4 = accountMatch.groupValues[1]
-        val parsedDate = LocalDate.parse(dateMatch.groupValues[1], DD_MMM_YYYY_FORMATTER)
+        val parsedDate = runCatching { LocalDate.parse(dateMatch.groupValues[1], DD_MMM_YYYY_FORMATTER) }
+            .getOrNull() ?: return null
         val timestampEpochMs = resolveTimestampWithEmailTime(parsedDate, email.sentEpochMs)
 
         val rawRefDetails = refMatch?.groupValues?.get(1)?.trim().orEmpty()
@@ -127,11 +140,13 @@ class HdfcEmailParser {
 
         val availableBalanceMatch = DEPOSIT_AVAILABLE_BALANCE_REGEX.find(body)
             ?: return ParsedEmailResult.TransactionOnly(transaction)
+        val availableBalancePaise = parsePaiseOrNull(availableBalanceMatch.groupValues[1])
+            ?: return ParsedEmailResult.TransactionOnly(transaction)
 
         val snapshot = ParsedBalanceSnapshot(
             emailMessageId = email.messageId,
             accountLast4 = accountLast4,
-            amountPaise = parsePaise(availableBalanceMatch.groupValues[1]),
+            amountPaise = availableBalancePaise,
             sourceType = SnapshotSource.DEPOSIT_ALERT,
             asOfTimestampEpochMs = timestampEpochMs,
             receivedTimestampEpochMs = email.sentEpochMs
@@ -166,11 +181,12 @@ class HdfcEmailParser {
         body: String
     ): ParsedEmailResult.TransactionOnly? {
         val match = UPI_BODY_REGEX.find(body) ?: return null
-        val amountPaise = parsePaise(match.groupValues[1])
+        val amountPaise = parsePaiseOrNull(match.groupValues[1]) ?: return null
         val accountLast4 = match.groupValues[2]
         val vpa = match.groupValues[3]
         val merchantName = match.groupValues[4].trim()
-        val parsedDate = LocalDate.parse(match.groupValues[5], DD_MM_YY_FORMATTER)
+        val parsedDate = runCatching { LocalDate.parse(match.groupValues[5], DD_MM_YY_FORMATTER) }
+            .getOrNull() ?: return null
         val referenceNo = UPI_REF_REGEX.find(body)?.groupValues?.get(1)
         val timestampEpochMs = resolveTimestampWithEmailTime(parsedDate, email.sentEpochMs)
 
@@ -197,14 +213,16 @@ class HdfcEmailParser {
         body: String
     ): ParsedEmailResult.TransactionOnly? {
         val match = CARD_DEBIT_REGEX.find(body) ?: return null
-        val amountPaise = parsePaise(match.groupValues[1])
+        val amountPaise = parsePaiseOrNull(match.groupValues[1]) ?: return null
         val cardLast4 = match.groupValues[2]
         val merchantName = match.groupValues[3].trim()
         val dateTimeStr = "${match.groupValues[4].trim()} ${match.groupValues[5].trim()}"
-        val timestampEpochMs = LocalDateTime.parse(dateTimeStr, CARD_DATE_TIME_FORMATTER)
-            .atZone(IST)
-            .toInstant()
-            .toEpochMilli()
+        val timestampEpochMs = runCatching {
+            LocalDateTime.parse(dateTimeStr, CARD_DATE_TIME_FORMATTER)
+                .atZone(IST)
+                .toInstant()
+                .toEpochMilli()
+        }.getOrNull() ?: return null
 
         return ParsedEmailResult.TransactionOnly(
             ParsedTransaction(
@@ -233,11 +251,12 @@ class HdfcEmailParser {
         }
     }
 
-    private fun parsePaise(amountStr: String): Long {
+    private fun parsePaiseOrNull(amountStr: String): Long? {
         val cleaned = amountStr.replace(",", "").trim()
         val parts = cleaned.split('.')
-        val rupees = parts[0].toLong()
-        val paise = if (parts.size > 1) parts[1].padEnd(2, '0').take(2).toLong() else 0L
+        val rupees = parts[0].toLongOrNull() ?: return null
+        val paise = if (parts.size > 1) parts[1].padEnd(2, '0').take(2).toLongOrNull() ?: return null else 0L
+        if (rupees < 0L || paise < 0L) return null
         return rupees * 100L + paise
     }
 

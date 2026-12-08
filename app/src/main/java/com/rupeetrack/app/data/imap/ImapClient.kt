@@ -17,6 +17,8 @@ import jakarta.mail.search.OrTerm
 import jakarta.mail.search.SearchTerm
 import jakarta.mail.search.SentDateTerm
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
@@ -183,7 +185,8 @@ class JakartaImapClient : ImapClient {
                 val chunkSize = batchSize.coerceAtLeast(1)
 
                 for (chunk in sortedNewestFirst.chunked(chunkSize)) {
-                    val batchMessages = chunk.mapNotNull { (msg, _, uid) ->
+                    currentCoroutineContext().ensureActive()
+                    val batchMessages = chunk.map { (msg, _, uid) ->
                         toRawEmailMessage(msg, uid)
                     }
                     if (batchMessages.isNotEmpty()) {
@@ -243,6 +246,7 @@ class JakartaImapClient : ImapClient {
             put("mail.imaps.host", credentials.host)
             put("mail.imaps.port", credentials.port.toString())
             put("mail.imaps.ssl.enable", credentials.useSsl.toString())
+            put("mail.imaps.ssl.checkserveridentity", "true")
             put("mail.imaps.peek", "true")
             put("mail.imaps.partialfetch", "false")
             put("mail.imaps.fetchsize", FETCH_SIZE_BYTES)
@@ -263,7 +267,7 @@ class JakartaImapClient : ImapClient {
         FromStringTerm(LEGACY_HDFC_SENDER)
     )
 
-    private fun toRawEmailMessage(message: Message, uid: Long): RawEmailMessage? {
+    private fun toRawEmailMessage(message: Message, uid: Long): RawEmailMessage {
         val messageIdHeader = message.getHeader("Message-ID")?.firstOrNull()?.trim()
         val messageId = messageIdHeader?.takeIf { it.isNotEmpty() } ?: "<uid-$uid@rupeetrack.local>"
         val from = formatAddresses(message.from)
