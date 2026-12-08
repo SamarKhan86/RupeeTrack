@@ -193,7 +193,7 @@ Because HDFC UPI and Debit Card emails do not include the remaining account bala
 
 ### 5.1 Built-in Categories (Fixed v1 Set)
 All transactions map to one of these built-in categories:
-- **Spend Categories:** `Food`, `Groceries`, `Shopping`, `Transit`, `Fuel`, `Bills`, `Entertainment`, `Games`, `Health`, `Subscriptions`, `Education`, `Transfers`, `Others` (supports optional `customCategoryName`, e.g. `Gym`, `Hostel`; defaults to `"Others"` if blank), `Uncategorized`
+- **Spend Categories:** `Food`, `Groceries`, `Shopping`, `Travel`, `Fuel`, `Bills`, `Entertainment`, `Games`, `Health`, `Subscriptions`, `Education`, `Transfers`, `Others` (supports optional `customCategoryName`, e.g. `Gym`, `Hostel`; defaults to `"Others"` if blank), `Uncategorized`
 - **Credit Category:** `Income` (automatically assigned to `CREDIT` / deposit alerts)
 
 ### 5.2 Merchant Rule Model & Matching
@@ -265,7 +265,7 @@ The app implements all 5 screens from the Stitch `RupeeTrack` project with a flo
     - **Match Count:** `N transactions` (plus clear-filters button).
 - **Filter Chips Row:**
   - Month filter pill (`All Months` or `<Selected Month>` when navigated from Trends, tappable to clear/switch month).
-  - `All`, `Uncategorized (N)`, `UPI`, `Card`, `Credits`, plus category chips (`Food`, `Groceries`, `Transit`, `Shopping`, `Bills`, etc.).
+  - `All`, `Uncategorized (N)`, `UPI`, `Card`, `Credits`, plus category chips (`Food`, `Groceries`, `Travel`, `Shopping`, `Bills`, etc.).
 - **Date-Grouped Transaction List:**
   - Sticky/section headers (`Today`, `Yesterday`, `04 Dec 2026`, etc.) with that day's net spend total on the right.
   - Each row shows: 2-letter avatar badge, Merchant/Sender name, Category pill (or `+ Tag Rule` button if `Uncategorized`), `UPI • 2:15 PM` (or `Debit Card` / `NEFT Credit`), any `#tag` pills, and right-aligned `-₹420` (or `+₹10,000` in green for credits; muted/strikethrough styling if `isExcludedFromSpend == true`).
@@ -273,7 +273,7 @@ The app implements all 5 screens from the Stitch `RupeeTrack` project with a flo
   - Pre-fills `Match Keyword` (from merchant name), shows built-in category chips (and an inline `"Custom category (e.g. Gym, Hostel)"` input when `Others` is selected), and `Save Rule & Tag` → creates rule, applies to this transaction + all matching past & future transactions.
 - **Transaction Detail Bottom Sheet** (opens on tapping any row):
   - **Header & Metadata:** Merchant name, payment method (`UPI` / `Debit Card` / `Bank Transfer`), VPA or card last 4, reference number, exact date & time, and original email amount (shown as *"Original email: ₹X"* if edited).
-  - **Category Picker:** Select from all built-in categories (`Food`, `Groceries`, `Shopping`, `Transit`, `Fuel`, `Bills`, `Entertainment`, `Games`, `Health`, `Subscriptions`, `Education`, `Transfers`, `Others`, `Uncategorized`) for this single transaction (`isCategoryManuallySet = true`), with an inline `"Custom category (e.g. Gym, Hostel)"` text field when `Others` is selected, plus a secondary `Create Merchant Rule` shortcut.
+  - **Category Picker:** Select from all built-in categories (`Food`, `Groceries`, `Shopping`, `Travel`, `Fuel`, `Bills`, `Entertainment`, `Games`, `Health`, `Subscriptions`, `Education`, `Transfers`, `Others`, `Uncategorized`) for this single transaction (`isCategoryManuallySet = true`), with an inline `"Custom category (e.g. Gym, Hostel)"` text field when `Others` is selected, plus a secondary `Create Merchant Rule` shortcut.
   - **Edit Amount:** Editable `₹` amount field + `Reset to Original` button. Saving sets `isAmountEdited = true` and updates `effectiveAmountPaise`. **Future IMAP syncs will never overwrite this amount.** (Note: Real bank balance calculation still uses `originalAmountPaise`.)
   - **Exclude from Spend Toggle:** Switch (`Exclude from monthly spend`). When ON, the transaction is excluded from monthly Spent, category totals, Daily Avg, Trends bars, and filtered spend totals, while remaining visible in Activity and preserving real bank balance.
   - **Note & `#tag` Editor:** Text input with a quick `#` insert button so you can add notes like `"i ate pizza #hostel"` or `"#goa"`. Extracted `#tag` tokens become tappable chips that can filter Activity.
@@ -304,7 +304,7 @@ The app supports instant runtime switching between **Kawaii Dark** and **Cream S
   - `mint` (Credits / Remaining / Groceries): `#86EFAC` (`onMint`: `#00210F`, `container`: `#00391D`, `onContainer`: `#C2FFD2`)
   - `peach` (Food / Alerts): `#FDBA74` (`onPeach`: `#2C1600`, `container`: `#492900`, `onContainer`: `#FFDCBD`)
   - `rose` (Debits / Overspend): `#FDA4AF` (`onRose`: `#3B0613`, `container`: `#571C27`, `onContainer`: `#FFD9DC`)
-  - `sky` (Transit / Sync): `#7DD3FC` (`onSky`: `#001E2B`, `container`: `#003547`, `onContainer`: `#C0E8FF`)
+  - `sky` (Travel / Sync): `#7DD3FC` (`onSky`: `#001E2B`, `container`: `#003547`, `onContainer`: `#C0E8FF`)
 - **Typography:** Compose `FontFamily.SansSerif` (Display/Headlines/Titles/Body/Labels) and `FontFamily.Monospace` (Rule keywords) with `fontFeatureSettings = "tnum"` on numeric displays.
 - **Shapes & Motion:** Cards `20dp–24dp`, pills/dock `CircleShape`, `120ms` ease-out transitions.
 
@@ -317,7 +317,7 @@ The app supports instant runtime switching between **Kawaii Dark** and **Cream S
   - `primary`: `#191917` (`onPrimary`: `#FAF8F3`)
   - `forest` (Remaining / Active / Groceries): `#335C2B` (`onForest`: `#FFFFFF`, `container`: `#E7EFE4`, `onContainer`: `#24421E`)
   - `marigold` (Food / `+ Tag Rule` / Highlights): `#E5A928` (`onMarigold`: `#191917`, `container`: `#FDF3D7`, `onContainer`: `#5C4004`)
-  - `sky` (IMAP Sync / UPI / Transit): `#98C6DE` (`onSky`: `#191917`, `container`: `#E6F2F8`, `onContainer`: `#16425B`)
+  - `sky` (IMAP Sync / UPI / Travel): `#98C6DE` (`onSky`: `#191917`, `container`: `#E6F2F8`, `onContainer`: `#16425B`)
   - `terracotta` (Debits / Overspend / Prior-month bars): `#B83B22` (`onTerracotta`: `#FFFFFF`, `container`: `#FCEAE6`, `onContainer`: `#7A2312`)
 - **Typography:** Compose `FontFamily.SansSerif` (Display/Headlines/Titles/Body/Labels) and `FontFamily.Monospace` (Rule keywords) with `fontFeatureSettings = "tnum"` on numeric displays.
 - **Shapes & Motion:** Cards `16dp–20dp`, inputs `8dp`, pills/dock `CircleShape`, `150ms–240ms` spring-deceleration.

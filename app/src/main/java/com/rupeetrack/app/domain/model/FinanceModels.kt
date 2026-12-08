@@ -18,7 +18,7 @@ enum class Category(
     FOOD("Food"),
     GROCERIES("Groceries"),
     SHOPPING("Shopping"),
-    TRANSIT("Transit"),
+    TRANSIT("Travel"),
     FUEL("Fuel"),
     BILLS("Bills"),
     ENTERTAINMENT("Entertainment"),
