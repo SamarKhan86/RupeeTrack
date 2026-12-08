@@ -74,26 +74,14 @@ fun RupeeTrackTopBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.rupeetrack_logo),
-                    contentDescription = "RupeeTrack logo",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                )
-                Text(
-                    text = "RupeeTrack",
-                    style = typography.headlineMedium,
-                    color = colors.onHeaderBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Image(
+                painter = painterResource(R.drawable.rupeetrack_logo),
+                contentDescription = "RupeeTrack",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+            )
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
