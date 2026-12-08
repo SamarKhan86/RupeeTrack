@@ -1,6 +1,6 @@
 # RupeeTrack — Product & Technical Specification
 
-**Version:** 1.1  
+**Version:** 1.2  
 **Last Updated:** 2026-12-08  
 **Target Platform:** Native Android (Kotlin + Jetpack Compose, APK)  
 **Target User:** Single personal user tracking one HDFC Bank account  
@@ -24,7 +24,7 @@ RupeeTrack is a 100% on-device personal finance tracker built specifically for y
 - Multi-bank or multi-account support (HDFC single account only).
 - Automatic background sync / WorkManager polling.
 - Manual cash transaction creation (zero-manual-entry email-driven model).
-- User-created custom categories (uses the fixed built-in category set).
+- Standalone user-managed custom category types/colors (uses the fixed built-in category set, with an optional `customCategoryName` label when `Others` is selected).
 - CSV/JSON export or cloud backup/restore.
 
 ---
@@ -193,25 +193,25 @@ Because HDFC UPI and Debit Card emails do not include the remaining account bala
 
 ### 5.1 Built-in Categories (Fixed v1 Set)
 All transactions map to one of these built-in categories:
-- **Spend Categories:** `Food`, `Groceries`, `Shopping`, `Transit`, `Fuel`, `Bills`, `Entertainment`, `Games`, `Health`, `Subscriptions`, `Education`, `Transfers`, `Others`, `Uncategorized`
+- **Spend Categories:** `Food`, `Groceries`, `Shopping`, `Transit`, `Fuel`, `Bills`, `Entertainment`, `Games`, `Health`, `Subscriptions`, `Education`, `Transfers`, `Others` (supports optional `customCategoryName`, e.g. `Gym`, `Hostel`; defaults to `"Others"` if blank), `Uncategorized`
 - **Credit Category:** `Income` (automatically assigned to `CREDIT` / deposit alerts)
 
 ### 5.2 Merchant Rule Model & Matching
-- **Fields:** `id`, `keywordsCsv` (e.g. `"ZOMATO, SWIGGY"`), `targetCategory`, `isActive` (Boolean: Active vs Paused), `createdAtEpochMs`.
+- **Fields:** `id`, `keywordsCsv` (e.g. `"ZOMATO, SWIGGY"`), `targetCategory`, `customCategoryName` (optional, used when `targetCategory == OTHERS`), `isActive` (Boolean: Active vs Paused), `createdAtEpochMs`.
 - **Matching Logic:**
   - Split `keywordsCsv` by `,`, trim whitespace, ignore empty tokens.
   - Case-insensitive substring match against `"${tx.merchantName} ${tx.vpa ?: ""}"`.
   - Active rules are evaluated in deterministic order (e.g., `createdAtEpochMs ASC`). First match wins.
 - **Priority:**
   1. If `tx.isCategoryManuallySet == true` → keep user's manual category.
-  2. Else evaluate active Merchant Rules → assign matching `targetCategory`.
+  2. Else evaluate active Merchant Rules → assign matching `targetCategory` and `customCategoryName` (if `OTHERS`).
   3. Else → `Uncategorized`.
 
 ### 5.3 Retroactive + Future Rule Application
-- **Future Transactions:** Every newly synced debit transaction runs through the active Merchant Rules automatically.
+- **Future Transactions:** Every newly synced debit transaction runs through the active Merchant Rules automatically, inheriting both `category` and `customCategoryName`.
 - **Retroactive Application (Required):** Whenever a Merchant Rule is **created**, **edited**, or **re-enabled**:
-  - Re-evaluate all existing local transactions where `isCategoryManuallySet == false` and update their category if they match the rule.
-  - If the rule was created via `+ Tag Rule` from a specific transaction row, also update that originating transaction's category to `targetCategory`.
+  - Re-evaluate all existing local transactions where `isCategoryManuallySet == false` and update both their `category` and `customCategoryName` if they match the rule.
+  - If the rule was created via `+ Tag Rule` from a specific transaction row, also update that originating transaction's `category` and `customCategoryName`.
 
 ---
 
@@ -258,7 +258,7 @@ The app implements all 5 screens from the Stitch `RupeeTrack` project with a flo
 
 ### 6.4 Screen 4 — Transactions & Filter (Activity)
 - **Search Bar:** Placeholder `Search merchant, UPI ref, amount, note, or #tag...`
-  - Live case-insensitive filtering across: `merchantName`, `vpa`, `referenceNo`, formatted amount, `note`, and `#tags` (e.g., `#goa`, `#hostel`, `#pizza`).
+  - Live case-insensitive filtering across: `merchantName`, `vpa`, `referenceNo`, formatted amount, `note`, `customCategoryName`, and `#tags` (e.g., `#goa`, `#hostel`, `#pizza`).
 - **Filtered Spend Summary Banner:**
   - Whenever a search query, `#tag` filter, category chip, or month filter is active, display a compact summary bar right below the chips showing:
     - **Filtered Total Spend:** `₹X` (sum of `effectiveAmountPaise` for matching `DEBIT` transactions where `isExcludedFromSpend == false`)
@@ -270,10 +270,10 @@ The app implements all 5 screens from the Stitch `RupeeTrack` project with a flo
   - Sticky/section headers (`Today`, `Yesterday`, `04 Dec 2026`, etc.) with that day's net spend total on the right.
   - Each row shows: 2-letter avatar badge, Merchant/Sender name, Category pill (or `+ Tag Rule` button if `Uncategorized`), `UPI • 2:15 PM` (or `Debit Card` / `NEFT Credit`), any `#tag` pills, and right-aligned `-₹420` (or `+₹10,000` in green for credits; muted/strikethrough styling if `isExcludedFromSpend == true`).
 - **Inline `+ Tag Rule` Bottom Sheet:**
-  - Pre-fills `Match Keyword` (from merchant name), shows built-in category chips, and `Save Rule & Tag` → creates rule, applies to this transaction + all matching past & future transactions.
+  - Pre-fills `Match Keyword` (from merchant name), shows built-in category chips (and an inline `"Custom category (e.g. Gym, Hostel)"` input when `Others` is selected), and `Save Rule & Tag` → creates rule, applies to this transaction + all matching past & future transactions.
 - **Transaction Detail Bottom Sheet** (opens on tapping any row):
   - **Header & Metadata:** Merchant name, payment method (`UPI` / `Debit Card` / `Bank Transfer`), VPA or card last 4, reference number, exact date & time, and original email amount (shown as *"Original email: ₹X"* if edited).
-  - **Category Picker:** Select from all built-in categories (`Food`, `Groceries`, `Shopping`, `Transit`, `Fuel`, `Bills`, `Entertainment`, `Games`, `Health`, `Subscriptions`, `Education`, `Transfers`, `Others`, `Uncategorized`) for this single transaction (`isCategoryManuallySet = true`), plus a secondary `Create Merchant Rule` shortcut.
+  - **Category Picker:** Select from all built-in categories (`Food`, `Groceries`, `Shopping`, `Transit`, `Fuel`, `Bills`, `Entertainment`, `Games`, `Health`, `Subscriptions`, `Education`, `Transfers`, `Others`, `Uncategorized`) for this single transaction (`isCategoryManuallySet = true`), with an inline `"Custom category (e.g. Gym, Hostel)"` text field when `Others` is selected, plus a secondary `Create Merchant Rule` shortcut.
   - **Edit Amount:** Editable `₹` amount field + `Reset to Original` button. Saving sets `isAmountEdited = true` and updates `effectiveAmountPaise`. **Future IMAP syncs will never overwrite this amount.** (Note: Real bank balance calculation still uses `originalAmountPaise`.)
   - **Exclude from Spend Toggle:** Switch (`Exclude from monthly spend`). When ON, the transaction is excluded from monthly Spent, category totals, Daily Avg, Trends bars, and filtered spend totals, while remaining visible in Activity and preserving real bank balance.
   - **Note & `#tag` Editor:** Text input with a quick `#` insert button so you can add notes like `"i ate pizza #hostel"` or `"#goa"`. Extracted `#tag` tokens become tappable chips that can filter Activity.
@@ -286,7 +286,7 @@ The app implements all 5 screens from the Stitch `RupeeTrack` project with a flo
 - **Deterministic Merchant Rules Section:**
   - Header with `<N> Active` badge + `+ New Rule` button.
   - Rule Cards: Wrapping `FlowRow` layout with `KEYWORDS` monospace chip (`maxLines = 2`) `→ Category` pill (`maxLines = 1`, `softWrap = false` so long names like `Subscriptions` never wrap), `"Matched N alerts this month"`, Active/Paused toggle switch, and tap-to-edit/delete.
-  - **New / Edit Merchant Rule Bottom Sheet:** Comma-separated keyword patterns (e.g. `ZOMATO, SWIGGY`), target category selector, and `Add Rule` / `Save Rule` (immediately applies retroactively to existing non-manual transactions and to all future syncs; deleting a rule clears editor state synchronously so subsequent `+ New Rule` saves always insert cleanly).
+  - **New / Edit Merchant Rule Bottom Sheet:** Comma-separated keyword patterns (e.g. `ZOMATO, SWIGGY`), target category selector (with an inline `"Custom category (e.g. Gym, Hostel)"` text field when `Others` is selected), and `Add Rule` / `Save Rule` (immediately applies retroactively to existing non-manual transactions and to all future syncs; deleting a rule clears editor state synchronously so subsequent `+ New Rule` saves always insert cleanly).
 
 ---
 
@@ -333,6 +333,8 @@ The app supports instant runtime switching between **Kawaii Dark** and **Cream S
 - **Security:** `androidx.security:security-crypto` (`EncryptedSharedPreferences`) backed by Android Keystore for IMAP host, port, folder, email, and App Password.
 
 ### 8.2 Room Entities (All Money in Integer Paise `Long`)
+Room database (`RupeeTrackDatabase`, `version = 2`) includes non-destructive `MIGRATION_1_2` (`ALTER TABLE transactions ADD COLUMN customCategoryName TEXT` and `ALTER TABLE merchant_rules ADD COLUMN customCategoryName TEXT`) so existing synced data is preserved across upgrades.
+
 1. **`transactions`** (`TransactionEntity`):
    - `id: Long` (PK, autoGenerate)
    - `emailMessageId: String` (Unique index)
@@ -348,6 +350,7 @@ The app supports instant runtime switching between **Kawaii Dark** and **Cream S
    - `effectiveAmountPaise: Long` (defaults to `originalAmountPaise`; editable by user)
    - `isAmountEdited: Boolean` (protects `effectiveAmountPaise` from sync overwrites)
    - `category: Category`
+   - `customCategoryName: String?` (optional custom label when `category == OTHERS`)
    - `isCategoryManuallySet: Boolean`
    - `isExcludedFromSpend: Boolean`
    - `note: String?`
@@ -357,6 +360,7 @@ The app supports instant runtime switching between **Kawaii Dark** and **Cream S
    - `id: Long` (PK, autoGenerate)
    - `keywordsCsv: String`
    - `targetCategory: Category`
+   - `customCategoryName: String?` (optional custom label when `targetCategory == OTHERS`)
    - `isActive: Boolean`
    - `createdAtEpochMs: Long`
 3. **`balance_snapshots`** (`BalanceSnapshotEntity`):
