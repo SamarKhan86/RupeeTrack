@@ -177,14 +177,14 @@ Source spec: `SPEC.md`
 **Description:** Implement `ImapClient` using Jakarta/Angus Mail (`Folder.READ_ONLY`, SSL/TLS port `993`, `Test Connection` latency check, 6-month initial `SentDate >= sinceDate` + HDFC sender search, and `uidValidity`/`UID > lastSyncedUid` incremental fetch with 30-day fallback) and `SyncCoordinator` enforcing idempotent deduplication and full user-edit protection.
 
 **Acceptance criteria:**
-- [ ] `ImapClient` always opens folders with `Folder.READ_ONLY` and never mutates flags/labels/messages on the server.
-- [ ] `SyncCoordinator` persists `uidValidity`, `lastSyncedUid`, `lastSyncTimestampEpochMs`, and `lastParsedAlertTimestampEpochMs` even when 0 new alerts are found.
-- [ ] Re-syncing an existing `emailMessageId` or `referenceNo` NEVER overwrites `effectiveAmountPaise` (`isAmountEdited == true`), `category` (`isCategoryManuallySet == true`), `isExcludedFromSpend`, `note`, or `tagsCsv`.
+- [x] `ImapClient` always opens folders with `Folder.READ_ONLY` and never mutates flags/labels/messages on the server.
+- [x] `SyncCoordinator` persists `uidValidity`, `lastSyncedUid`, `lastSyncTimestampEpochMs`, and `lastParsedAlertTimestampEpochMs` even when 0 new alerts are found.
+- [x] Re-syncing an existing `emailMessageId` or `referenceNo` NEVER overwrites `effectiveAmountPaise` (`isAmountEdited == true`), `category` (`isCategoryManuallySet == true`), `isExcludedFromSpend`, `note`, or `tagsCsv`.
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.data.imap.SyncCoordinatorTest"`
-- [ ] Build succeeds: `.\gradlew.bat assembleDebug`
-- [ ] Manual check: Verify unit test covers all edit-protection flags on duplicate sync.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.data.imap.SyncCoordinatorTest"`
+- [x] Build succeeds: `.\gradlew.bat assembleDebug`
+- [x] Manual check: Verify unit test covers all edit-protection flags on duplicate sync.
 
 **Dependencies:** Task 2, Task 3, Task 4, Task 5, Task 6
 
