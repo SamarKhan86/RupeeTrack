@@ -66,7 +66,7 @@ RupeeTrack is a 100% on-device native Android personal finance tracker (Kotlin +
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| Java 25 installed locally vs AGP/Kotlin JVM compatibility | High | Pin compatible Gradle/AGP/Kotlin versions in Task 1 and configure `org.gradle.java.home` or a JDK 17/21 toolchain if AGP rejects JDK 25. |
+| Java 25 installed locally vs AGP/Kotlin JVM compatibility | High | Resolved: `org.gradle.java.home` in `gradle.properties` is pointed to installed Adoptium JDK 17 (`C:/Program Files/Eclipse Adoptium/jdk-17.0.20.101-hotspot`). |
 | `android-35` SDK platform not yet installed locally (only `android-34`, `android-37.0`, `android-37.2` present) | Med | Allow AGP/sdkmanager to install `android-35` during Task 1, or verify `compileSdk = 35` / `targetSdk = 35` availability early. |
 | HDFC email HTML/plain-text formatting variations & Gmail threading | High | Normalize HTML via Jsoup, replace `\u00A0`, collapse whitespace, ignore promo banners/security footers, and unit-test against exact reproductions of all 7 fixtures in `./HDFC_example_mails/`. |
 | Jakarta/Angus Mail `META-INF` packaging conflicts in Android APK | Med | Configure `packaging { resources { excludes += listOf("META-INF/NOTICE.md", "META-INF/LICENSE.md", "META-INF/LICENSE-notice.md") } }` in `app/build.gradle.kts`. |
@@ -75,4 +75,4 @@ RupeeTrack is a 100% on-device native Android personal finance tracker (Kotlin +
 ## Open Questions
 
 - Confirm package ID (`com.rupeetrack.app`) and whether `android-35` SDK platform may be downloaded automatically via Gradle/sdkmanager during Task 1.
-- Confirm JDK 17/21 availability if Gradle/AGP hits compatibility issues with local Java 25.
+- ~~Confirm JDK 17/21 availability~~ — Resolved: Adoptium JDK 17 (`C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot`) is installed and configured in `gradle.properties` (no JDK 21 was found; Android Studio's `jbr` is JDK 25).
