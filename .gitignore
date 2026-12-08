@@ -1,2 +1,19 @@
 HDFC_example_mails/
 GEMINI.md
+
+# Gradle / Android build outputs
+.gradle/
+build/
+app/build/
+local.properties
+
+# IDE & OS files
+.idea/
+*.iml
+.cxx/
+captures/
+.navigation/
+
+# Keystores
+*.jks
+*.keystore

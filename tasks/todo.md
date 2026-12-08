@@ -9,14 +9,14 @@ Source spec: `SPEC.md`
 **Description:** Initialize the Android project structure (`com.rupeetrack.app`) with Gradle Kotlin DSL, Gradle Wrapper (`gradlew` / `gradlew.bat`), `minSdk = 26`, `compileSdk = 35` / `targetSdk = 35` (auto-downloading `android-35` via Gradle/sdkmanager if needed), Jetpack Compose + Material 3, Room + KSP, Jakarta/Angus Mail, Jsoup, `security-crypto`, JUnit/Coroutines test dependencies, and Android `.gitignore` entries (preserving `HDFC_example_mails/` and `GEMINI.md`). `gradle.properties` is already configured with `org.gradle.java.home` pointing to Adoptium JDK 17.
 
 **Acceptance criteria:**
-- [ ] Gradle wrapper (`gradlew.bat`, `gradlew`, `gradle/wrapper/*`) and root/app `build.gradle.kts`, `settings.gradle.kts`, `AndroidManifest.xml`, and minimal `MainActivity` under `com.rupeetrack.app` compile cleanly (using existing `gradle.properties` JDK 17 config).
-- [ ] `app/build.gradle.kts` includes Compose BOM, Material 3, Navigation Compose, Room + KSP, `org.eclipse.angus:angus-mail`, `org.jsoup:jsoup`, `androidx.security:security-crypto`, and `META-INF` packaging exclusions.
-- [ ] `.gitignore` ignores `.gradle/`, `build/`, `app/build/`, `local.properties`, and IDE files while preserving `HDFC_example_mails/` and `GEMINI.md`.
+- [x] Gradle wrapper (`gradlew.bat`, `gradlew`, `gradle/wrapper/*`) and root/app `build.gradle.kts`, `settings.gradle.kts`, `AndroidManifest.xml`, and minimal `MainActivity` under `com.rupeetrack.app` compile cleanly (using existing `gradle.properties` JDK 17 config).
+- [x] `app/build.gradle.kts` includes Compose BOM, Material 3, Navigation Compose, Room + KSP, `org.eclipse.angus:angus-mail`, `org.jsoup:jsoup`, `androidx.security:security-crypto`, and `META-INF` packaging exclusions.
+- [x] `.gitignore` ignores `.gradle/`, `build/`, `app/build/`, `local.properties`, and IDE files while preserving `HDFC_example_mails/` and `GEMINI.md`.
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest`
-- [ ] Build succeeds: `.\gradlew.bat assembleDebug`
-- [ ] Manual check: Confirm `app/build/outputs/apk/debug/app-debug.apk` is generated.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest`
+- [x] Build succeeds: `.\gradlew.bat assembleDebug`
+- [x] Manual check: Confirm `app/build/outputs/apk/debug/app-debug.apk` is generated.
 
 **Dependencies:** None
 
