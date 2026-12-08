@@ -1,6 +1,6 @@
 # RupeeTrack — Product & Technical Specification
 
-**Version:** 1.0  
+**Version:** 1.1  
 **Last Updated:** 2026-12-08  
 **Target Platform:** Native Android (Kotlin + Jetpack Compose, APK)  
 **Target User:** Single personal user tracking one HDFC Bank account  
@@ -42,12 +42,18 @@ On the **IMAP Login** screen, the user enters:
 - **Folder:** Defaults to `INBOX` (editable).
 - **Test Connection:** Opens an IMAPS session (`Folder.READ_ONLY`), verifies authentication and folder access, and reports latency/status without saving or syncing yet.
 
-### 2.2 Initial Sync (6-Month History)
+### 2.2 Initial Sync (6-Month History) & Streaming Backfill
 - When syncing for the first time (no `lastSyncedUid` recorded):
-  - Calculate `sinceDate = today - 6 calendar months` (e.g., `2026-06-08` when run on `2026-12-08`).
-  - Run an IMAP `SEARCH` combining `SentDate >= sinceDate` and `FROM` matching `alerts@hdfcbank.bank.in` OR `alerts@hdfcbank.net`.
-  - Fetch matching messages in chronological/UID order, parse each message, and persist `lastSyncedUid` and `uidValidity`.
-  - This ensures the 6-month **Trends** bar chart is populated immediately on first launch.
+  - Calculate `sinceDate = today - 6 calendar months` in IST (`Asia/Kolkata`, e.g., `2026-06-08` when run on `2026-12-08`).
+  - Run a server-side IMAP `SEARCH` using only standard Jakarta Mail `SearchTerm` classes (`AndTerm`, `OrTerm`, `FromStringTerm`, `SentDateTerm`) combining `SentDate >= sinceDate` and `FROM` matching `alerts@hdfcbank.bank.in` OR `alerts@hdfcbank.net`.
+  - Session properties set `mail.imaps.peek = "true"`, `mail.imaps.partialfetch = "false"`, and `mail.imaps.fetchsize = "1048576"` (1 MB) with `Folder.READ_ONLY`.
+  - **Newest-First Streaming & Non-Blocking Backfill:**
+    - Prefetch lightweight `FetchProfile` metadata (`FetchProfile.Item.ENVELOPE`, `UIDFolder.FetchProfileItem.UID`, and `"Message-ID"`) across matched messages in chunks of `200`, then sort strictly newest-first by `(sentDate ?: receivedDate)` descending (with UID descending as tie-breaker) so the current month always streams before older months.
+    - Download and parse message bodies in batches of `50`, inserting each batch into Room immediately so `Flow` observers (Home, Trends, Activity) update live.
+    - On first-time login (`Connect & Sync Alerts`), save encrypted credentials and navigate to **Home** as soon as the first batch of `50` completes, while the remaining 6-month backfill continues in `AppContainer.appScope`.
+    - `SyncCoordinator.isSyncing: StateFlow<Boolean>` drives the top app bar sync spinner until all background batches finish.
+    - `lastSyncedUid` and `uidValidity` are persisted **only after** the full sync completes so an interrupted backfill safely resumes via idempotent deduplication.
+  - This ensures the 6-month **Trends** bar chart and current-month **Home** dashboard populate immediately on first launch.
 
 ### 2.3 Incremental Sync
 - On subsequent manual syncs:
@@ -211,17 +217,17 @@ All transactions map to one of these built-in categories:
 
 ## 6. Screen-by-Screen UX & Functional Specification
 
-The app implements all 5 screens from the Stitch `RupeeTrack` project with a floating pill bottom navigation bar (`Home`, `Trends`, `Activity`, `Rules`) and a persistent top app bar (`RupeeTrack` logo, `IMAP Synced • Local Only` pill, **Kawaii Dark ↔ Cream Studio** theme toggle, and manual **Sync** icon button).
+The app implements all 5 screens from the Stitch `RupeeTrack` project with a floating pill bottom navigation bar (`Home`, `Trends`, `Activity`, `Rules`) and a persistent top app bar showing **only the rounded RupeeTrack logo** (`36.dp`, `RoundedCornerShape(10.dp)` from `drawable-nodpi/rupeetrack_logo.png`, no `"RupeeTrack"` title text), a status pill (`IMAP Synced • Local Only`, `Demo Mode • Local`, or `100% Local • Read-Only`), **Kawaii Dark ↔ Cream Studio** theme toggle, and a manual **Sync** icon button bound to `SyncCoordinator.isSyncing`. Android adaptive & legacy launcher icons (`mipmap-anydpi-v26` + `mdpi`–`xxxhdpi`, background `#F1E2C3`) are generated from `rupeetrack_app_logo.jpeg`.
 
 ### 6.1 Screen 1 — IMAP Login (First-Time Setup)
-- **Header:** `RupeeTrack` + `100% Local • Read-Only` badge + theme toggle.
+- **Header:** Rounded RupeeTrack logo + `100% Local • Read-Only` badge + theme toggle.
 - **Card:** `First-Time Setup — Connect your bank alert email`
   - Email Provider chips: `Gmail`, `Outlook`, `Yahoo`, `Custom` (auto-fills host & port `993`).
   - `Email Address` input.
   - `App Password` input (masked, eye visibility toggle, helper text: *"Requires 2-Step Verification enabled. Never uses your main email password."*).
   - `IMAP Server`, `Port` (`993`), `SSL / TLS` lock badge, `Folder: INBOX`.
-  - `Test Connection` button (tests IMAPS login + `INBOX` `READ_ONLY` access and shows inline success/error).
-  - `Connect & Sync Alerts` primary CTA (saves encrypted credentials to Android Keystore, triggers initial 6-month sync with progress indicator, then navigates to Home).
+  - `Test Connection` button (tests IMAPS login + `INBOX` `READ_ONLY` access and shows inline latency/status without saving or syncing yet).
+  - `Connect & Sync Alerts` primary CTA (saves encrypted credentials to Android Keystore, streams the first batch of 50 newest alerts, navigates to Home immediately, and continues the remaining 6-month backfill in the background with the top bar sync indicator active).
   - Privacy note: *"Credentials are encrypted in Android Keystore. Zero cloud servers."*
   - `Continue with Demo Data` secondary link/button: populates a realistic 6-month local Indian sample dataset so the app can be explored without IMAP; user can connect real IMAP later from Rules.
 
@@ -279,8 +285,8 @@ The app implements all 5 screens from the Stitch `RupeeTrack` project with a flo
   - **Disconnect / Reconfigure IMAP** button (with confirmation dialog; clears Keystore credentials and navigates back to IMAP Login, with an option to keep existing local transactions/rules or wipe local data).
 - **Deterministic Merchant Rules Section:**
   - Header with `<N> Active` badge + `+ New Rule` button.
-  - Rule Cards: `KEYWORDS` (monospace chip) `→ Category`, `"Matched N alerts this month"`, Active/Paused toggle switch, and tap-to-edit/delete.
-  - **New / Edit Merchant Rule Bottom Sheet:** Comma-separated keyword patterns (e.g. `ZOMATO, SWIGGY`), target category selector, and `Add Rule` / `Save Rule` (immediately applies retroactively to existing non-manual transactions and to all future syncs).
+  - Rule Cards: Wrapping `FlowRow` layout with `KEYWORDS` monospace chip (`maxLines = 2`) `→ Category` pill (`maxLines = 1`, `softWrap = false` so long names like `Subscriptions` never wrap), `"Matched N alerts this month"`, Active/Paused toggle switch, and tap-to-edit/delete.
+  - **New / Edit Merchant Rule Bottom Sheet:** Comma-separated keyword patterns (e.g. `ZOMATO, SWIGGY`), target category selector, and `Add Rule` / `Save Rule` (immediately applies retroactively to existing non-manual transactions and to all future syncs; deleting a rule clears editor state synchronously so subsequent `+ New Rule` saves always insert cleanly).
 
 ---
 
@@ -299,7 +305,7 @@ The app supports instant runtime switching between **Kawaii Dark** and **Cream S
   - `peach` (Food / Alerts): `#FDBA74` (`onPeach`: `#2C1600`, `container`: `#492900`, `onContainer`: `#FFDCBD`)
   - `rose` (Debits / Overspend): `#FDA4AF` (`onRose`: `#3B0613`, `container`: `#571C27`, `onContainer`: `#FFD9DC`)
   - `sky` (Transit / Sync): `#7DD3FC` (`onSky`: `#001E2B`, `container`: `#003547`, `onContainer`: `#C0E8FF`)
-- **Typography:** `Red Hat Text` (Display/Headlines/Titles), `Radio Canada Big` (Body/Labels), `Fira Code` (Rule keywords).
+- **Typography:** Compose `FontFamily.SansSerif` (Display/Headlines/Titles/Body/Labels) and `FontFamily.Monospace` (Rule keywords) with `fontFeatureSettings = "tnum"` on numeric displays.
 - **Shapes & Motion:** Cards `20dp–24dp`, pills/dock `CircleShape`, `120ms` ease-out transitions.
 
 ### 7.2 Cream Studio ("Warm Tactile")
@@ -313,7 +319,7 @@ The app supports instant runtime switching between **Kawaii Dark** and **Cream S
   - `marigold` (Food / `+ Tag Rule` / Highlights): `#E5A928` (`onMarigold`: `#191917`, `container`: `#FDF3D7`, `onContainer`: `#5C4004`)
   - `sky` (IMAP Sync / UPI / Transit): `#98C6DE` (`onSky`: `#191917`, `container`: `#E6F2F8`, `onContainer`: `#16425B`)
   - `terracotta` (Debits / Overspend / Prior-month bars): `#B83B22` (`onTerracotta`: `#FFFFFF`, `container`: `#FCEAE6`, `onContainer`: `#7A2312`)
-- **Typography:** `Plus Jakarta Sans` (Display/Headlines/Titles), `Inter` (Body/Labels), `JetBrains Mono` (Rule keywords).
+- **Typography:** Compose `FontFamily.SansSerif` (Display/Headlines/Titles/Body/Labels) and `FontFamily.Monospace` (Rule keywords) with `fontFeatureSettings = "tnum"` on numeric displays.
 - **Shapes & Motion:** Cards `16dp–20dp`, inputs `8dp`, pills/dock `CircleShape`, `150ms–240ms` spring-deceleration.
 
 ---
@@ -368,7 +374,7 @@ The app supports instant runtime switching between **Kawaii Dark** and **Cream S
    - `lastSyncedUid: Long?`
    - `lastSyncTimestampEpochMs: Long?`
    - `lastParsedAlertTimestampEpochMs: Long?`
-5. **`UserPreferences`** (DataStore / EncryptedSharedPreferences):
+5. **`UserPreferences`** (`SharedPreferencesUserPreferencesStore`; IMAP credentials stored separately in `EncryptedImapCredentialStore` via `EncryptedSharedPreferences`):
    - `monthlyBudgetPaise: Long` (default `2500000L` = `₹25,000`)
    - `themeMode: ThemeMode` (`KAWAII_DARK` | `CREAM_STUDIO`)
    - `isDemoMode: Boolean`
