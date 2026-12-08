@@ -1,6 +1,6 @@
 # RupeeTrack — Product & Technical Specification
 
-**Version:** 1.4  
+**Version:** 1.5  
 **Last Updated:** 2026-12-08  
 **Target Platform:** Native Android (Kotlin + Jetpack Compose, APK)  
 **Target User:** Single personal user tracking one HDFC Bank account  
@@ -396,6 +396,11 @@ Room database (`RupeeTrackDatabase`, `version = 2`) includes non-destructive `MI
    - `themeMode: ThemeMode` (`KAWAII_DARK` | `CREAM_STUDIO`)
    - `isDemoMode: Boolean`
 
+### 8.3 Release Build, Signing & R8 Configuration
+- **Release Minification & Shrinking (`app/build.gradle.kts`):** `release` build (`versionCode = 1`, `versionName = "1.0"`) enables `isMinifyEnabled = true` and `isShrinkResources = true`.
+- **ProGuard / R8 Keep Rules (`app/proguard-rules.pro`):** Retains reflection, `ServiceLoader`, and protobuf-backed classes for Jakarta Mail / Eclipse Angus Mail (`org.eclipse.angus.**`, `jakarta.mail.**`, `jakarta.activation.**`), Room (`RoomDatabase`, `@Entity`, `com.rupeetrack.app.data.model.**` enums), and `EncryptedSharedPreferences` / Tink (`androidx.security.crypto.**`, `com.google.crypto.tink.**`). `packaging.resources.excludes` preserves `META-INF/javamail.*`, `META-INF/mailcap*`, and `META-INF/services/*`.
+- **Local Keystore Signing:** `signingConfigs.create("release")` reads from a gitignored `keystore.properties` in the project root (pointing to a gitignored local `rupeetrack-release.jks`), falling back cleanly to an unsigned release build if absent.
+
 ---
 
 ## 9. Verification & Acceptance Criteria
@@ -411,4 +416,4 @@ Before considering v1 complete, all of the following must pass:
 3. **Rule Engine Tests:** Creating/enabling a rule tags both future synced alerts AND existing non-manual transactions retroactively.
 4. **Edit Protection Tests:** Re-syncing the same email UID/`Message-ID` never overwrites an edited amount (`isAmountEdited = true`), manual category, exclusion toggle, or note/`#tag`.
 5. **Search & Month Inspection Tests:** Tapping a past month bar in Trends updates all breakdown/budget stats and navigates to Activity filtered to that month; searching `#tag` or note in Activity filters correctly and displays the accurate filtered spend total.
-6. **Build & UI Verification:** `./gradlew assembleDebug` produces an installable APK, and all 5 screens render cleanly in both **Kawaii Dark** and **Cream Studio** themes.
+6. **Build & UI Verification:** `./gradlew testDebugUnitTest`, `./gradlew assembleDebug`, and `./gradlew assembleRelease` (R8-minified, resource-shrunk, signed APK) all pass cleanly, and all 5 screens render cleanly in both **Kawaii Dark** and **Cream Studio** themes.
