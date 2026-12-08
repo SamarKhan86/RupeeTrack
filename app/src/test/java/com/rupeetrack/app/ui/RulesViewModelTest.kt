@@ -118,6 +118,41 @@ class RulesViewModelTest {
     }
 
     @Test
+    fun `deleting a rule then creating a new rule inserts it and displays it immediately`() = runTest {
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        // Create initial rule
+        vm.openNewRuleEditor()
+        vm.onRuleKeywordsChanged("ZOMATO")
+        vm.onRuleCategorySelected(Category.FOOD)
+        vm.saveRule()
+        advanceUntilIdle()
+
+        val initialRule = vm.uiState.value.rules.single().rule
+        assertEquals("ZOMATO", initialRule.keywordsCsv)
+
+        // Open for editing, delete it, then immediately open + New Rule
+        vm.openEditRuleEditor(initialRule)
+        vm.deleteEditingRule()
+        vm.openNewRuleEditor()
+        assertNull(vm.uiState.value.ruleEditor?.editingRule)
+
+        vm.onRuleKeywordsChanged("UBER, RAPIDO")
+        vm.onRuleCategorySelected(Category.TRANSIT)
+        vm.saveRule()
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.rules.size)
+        val created = vm.uiState.value.rules.single().rule
+        assertEquals("UBER, RAPIDO", created.keywordsCsv)
+        assertEquals(Category.TRANSIT, created.targetCategory)
+        assertTrue(created.id != initialRule.id)
+        assertEquals("Rule added & applied to matching transactions", vm.uiState.value.statusMessage)
+        assertEquals(1, ruleDao.getAll().size)
+    }
+
+    @Test
     fun `syncNow runs manual sync when connected and shows demo prompt when disconnected`() = runTest {
         var syncCalls = 0
         val demoVm = createViewModel(syncAction = { syncCalls++; 3 })

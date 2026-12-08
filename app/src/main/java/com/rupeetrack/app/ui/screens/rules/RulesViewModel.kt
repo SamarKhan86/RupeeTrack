@@ -158,7 +158,9 @@ class RulesViewModel(
                 ruleEditor = RuleEditorUiState(
                     editingRule = null,
                     keywordsInput = "",
-                    selectedCategory = Category.FOOD
+                    selectedCategory = Category.FOOD,
+                    errorMessage = null,
+                    isSaving = false
                 )
             )
         }
@@ -213,7 +215,9 @@ class RulesViewModel(
         }
 
         viewModelScope.launch {
-            if (editor.editingRule == null) {
+            val editingRule = editor.editingRule
+            val stillExists = editingRule != null && uiState.value.rules.any { it.rule.id == editingRule.id }
+            if (editingRule == null || !stillExists) {
                 ruleRepository.createRule(
                     keywordsCsv = keywords,
                     targetCategory = editor.selectedCategory,
@@ -227,7 +231,7 @@ class RulesViewModel(
                 }
             } else {
                 ruleRepository.updateRule(
-                    editor.editingRule.copy(
+                    editingRule.copy(
                         keywordsCsv = keywords,
                         targetCategory = editor.selectedCategory
                     )
@@ -244,10 +248,11 @@ class RulesViewModel(
 
     fun deleteEditingRule() {
         val editing = localState.value.ruleEditor?.editingRule ?: return
+        localState.update { it.copy(ruleEditor = null) }
         viewModelScope.launch {
             ruleRepository.deleteRule(editing.id)
             localState.update {
-                it.copy(ruleEditor = null, statusMessage = "Rule deleted")
+                it.copy(statusMessage = "Rule deleted")
             }
         }
     }

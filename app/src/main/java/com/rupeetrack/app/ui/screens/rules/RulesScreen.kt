@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -366,6 +368,7 @@ private fun MerchantRulesSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MerchantRuleCard(
     item: RuleItemUi,
@@ -397,41 +400,50 @@ private fun MerchantRuleCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(shapes.sm),
                         color = colors.surfaceElevated,
-                        border = BorderStroke(shapes.borderWidth, colors.border)
+                        border = BorderStroke(shapes.borderWidth, colors.border),
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     ) {
                         Text(
                             text = item.rule.keywordsCsv,
                             style = typography.monoSmall,
                             color = colors.onSurfaceElevated,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
 
-                    Text(
-                        text = "→",
-                        style = typography.labelMedium,
-                        color = colors.onSurfaceMuted
-                    )
-
-                    Surface(
-                        shape = CircleShape,
-                        color = catColors.container
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     ) {
                         Text(
-                            text = item.rule.targetCategory.displayName,
-                            style = typography.labelSmall,
-                            color = catColors.onContainer,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            text = "→",
+                            style = typography.labelMedium,
+                            color = colors.onSurfaceMuted
                         )
+
+                        Surface(
+                            shape = CircleShape,
+                            color = catColors.container
+                        ) {
+                            Text(
+                                text = item.rule.targetCategory.displayName,
+                                style = typography.labelSmall,
+                                color = catColors.onContainer,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
 
