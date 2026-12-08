@@ -341,14 +341,14 @@ Source spec: `SPEC.md`
 **Description:** Build Screen 4 (`ActivityScreen`, `ActivityViewModel`, and pure-Kotlin `TransactionFilter`) with live search (`merchantName`, `vpa`, `referenceNo`, formatted amount, `note`, `#tags`), Month filter pill, quick filter chips (`All`, `Uncategorized (N)`, `UPI`, `Card`, `Credits`, categories), Filtered Spend Summary Banner (`Filtered Total Spend` + `N transactions` + clear button), and date-grouped sticky/section headers with daily net spend.
 
 **Acceptance criteria:**
-- [ ] Search and filter chips filter live across `merchantName`, `vpa`, `referenceNo`, amount, `note`, and `#tags` (including tapping a `#tag` pill on a row).
-- [ ] Filtered Spend Summary Banner appears whenever a search, `#tag`, category, or month filter is active, summing `effectiveAmountPaise` of matching `DEBIT` transactions where `isExcludedFromSpend == false`.
-- [ ] Credits render with `+₹` in green/mint; excluded transactions render with muted/strikethrough styling; `Uncategorized` rows show `+ Tag Rule` button.
+- [x] Search and filter chips filter live across `merchantName`, `vpa`, `referenceNo`, amount, `note`, and `#tags` (including tapping a `#tag` pill on a row).
+- [x] Filtered Spend Summary Banner appears whenever a search, `#tag`, category, or month filter is active, summing `effectiveAmountPaise` of matching `DEBIT` transactions where `isExcludedFromSpend == false`.
+- [x] Credits render with `+₹` in green/mint; excluded transactions render with muted/strikethrough styling; `Uncategorized` rows show `+ Tag Rule` button.
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.domain.TransactionFilterTest"`
-- [ ] Build succeeds: `.\gradlew.bat assembleDebug`
-- [ ] Manual check: Verify Trends → Activity month pre-filter and `#tag` filtering.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.domain.TransactionFilterTest"`
+- [x] Build succeeds: `.\gradlew.bat assembleDebug`
+- [x] Manual check: Verify Trends → Activity month pre-filter and `#tag` filtering.
 
 **Dependencies:** Task 9, Task 12
 
@@ -363,8 +363,8 @@ Source spec: `SPEC.md`
 ---
 
 ## Checkpoint: After Tasks 11–13
-- [ ] Home, Trends, and Activity screens compile and unit tests pass
-- [ ] `.\gradlew.bat assembleDebug` succeeds
+- [x] Home, Trends, and Activity screens compile and unit tests pass
+- [x] `.\gradlew.bat assembleDebug` succeeds
 
 ---
 

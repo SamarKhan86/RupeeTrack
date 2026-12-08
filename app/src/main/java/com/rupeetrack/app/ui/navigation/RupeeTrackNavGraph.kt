@@ -14,6 +14,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rupeetrack.app.AppContainer
 import com.rupeetrack.app.ui.components.FloatingPillBottomBar
 import com.rupeetrack.app.ui.components.RupeeTrackTopBar
+import com.rupeetrack.app.ui.screens.activity.ActivityScreen
+import com.rupeetrack.app.ui.screens.activity.ActivityViewModel
 import com.rupeetrack.app.ui.screens.home.HomeScreen
 import com.rupeetrack.app.ui.screens.home.HomeViewModel
 import com.rupeetrack.app.ui.screens.login.ImapLoginScreen
@@ -202,9 +205,28 @@ fun RupeeTrackApp(appContainer: AppContainer) {
                     )
                 }
                 composable(Routes.ACTIVITY) {
-                    ShellPlaceholderScreen(
-                        title = "Activity",
-                        subtitle = "Date-grouped transactions, search, and tag filters."
+                    val activityViewModel: ActivityViewModel = viewModel(
+                        factory = ActivityViewModel.factory(appContainer)
+                    )
+                    LaunchedEffect(pendingActivityMonth) {
+                        val month = pendingActivityMonth
+                        if (month != null) {
+                            activityViewModel.selectMonth(month)
+                            pendingActivityMonth = null
+                        }
+                    }
+                    ActivityScreen(
+                        viewModel = activityViewModel,
+                        onTransactionClick = { tx ->
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("Selected ${tx.merchantName}")
+                            }
+                        },
+                        onQuickTagRuleClick = { tx ->
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("Quick tag rule for ${tx.merchantName}")
+                            }
+                        }
                     )
                 }
                 composable(Routes.RULES) {
