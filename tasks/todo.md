@@ -71,14 +71,14 @@ Source spec: `SPEC.md`
 **Description:** Create the Room database (`RupeeTrackDatabase`), enum type converters, and all 4 entities and DAOs specified in `SPEC.md` Section 8.2 (`transactions`, `merchant_rules`, `balance_snapshots`, `sync_state`) with unique indexes on `emailMessageId` and indexes on `referenceNo`, `timestampEpochMs`, and `asOfTimestampEpochMs`.
 
 **Acceptance criteria:**
-- [ ] `TransactionEntity`, `MerchantRuleEntity`, `BalanceSnapshotEntity`, and `SyncStateEntity` match all column names, types, and indexes in `SPEC.md` Section 8.2.
-- [ ] DAOs expose `Flow` queries for reactive dashboard/activity/rules updates and `suspend` queries/upserts for sync and reconciliation.
-- [ ] Secondary deduplication query supports lookup by `emailMessageId`, non-null `referenceNo`, or `(paymentMethod, originalAmountPaise, timestampEpochMs, merchantName)`.
+- [x] `TransactionEntity`, `MerchantRuleEntity`, `BalanceSnapshotEntity`, and `SyncStateEntity` match all column names, types, and indexes in `SPEC.md` Section 8.2.
+- [x] DAOs expose `Flow` queries for reactive dashboard/activity/rules updates and `suspend` queries/upserts for sync and reconciliation.
+- [x] Secondary deduplication query supports lookup by `emailMessageId`, non-null `referenceNo`, or `(paymentMethod, originalAmountPaise, timestampEpochMs, merchantName)`.
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.data.local.*"`
-- [ ] Build succeeds: `.\gradlew.bat assembleDebug`
-- [ ] Manual check: Verify KSP generates Room schema/DAO implementations without warnings.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.data.local.*"`
+- [x] Build succeeds: `.\gradlew.bat assembleDebug`
+- [x] Manual check: Verify KSP generates Room schema/DAO implementations without warnings.
 
 **Dependencies:** Task 2
 
