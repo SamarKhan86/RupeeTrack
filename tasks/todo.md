@@ -97,14 +97,14 @@ Source spec: `SPEC.md`
 **Description:** Implement `BalanceReconciler` to compute live account balance from the latest `BalanceSnapshot` plus subsequent debits/credits using `originalAmountPaise` (including transactions with `isExcludedFromSpend == true`), and to compute reconciliation drift (`reconciledDriftPaise`) when a new Deposit or Weekly Balance snapshot arrives.
 
 **Acceptance criteria:**
-- [ ] Live balance equals `latestSnapshot.amountPaise - sum(DEBITS > asOf) + sum(CREDITS > asOf)` using `originalAmountPaise` even when `isExcludedFromSpend == true` or `isAmountEdited == true`.
-- [ ] When a new snapshot arrives, `reconciledDriftPaise` accurately captures `mailReportedAvailableBalance - localComputedAtSnapshot` and re-anchors future calculations to the new snapshot.
-- [ ] Handles empty snapshot state gracefully (returns `null` balance without crashing).
+- [x] Live balance equals `latestSnapshot.amountPaise - sum(DEBITS > asOf) + sum(CREDITS > asOf)` using `originalAmountPaise` even when `isExcludedFromSpend == true` or `isAmountEdited == true`.
+- [x] When a new snapshot arrives, `reconciledDriftPaise` accurately captures `mailReportedAvailableBalance - localComputedAtSnapshot` and re-anchors future calculations to the new snapshot.
+- [x] Handles empty snapshot state gracefully (returns `null` balance without crashing).
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.domain.BalanceReconcilerTest"`
-- [ ] Build succeeds: `.\gradlew.bat compileDebugKotlin`
-- [ ] Manual check: Verify `originalAmountPaise` vs `effectiveAmountPaise` separation in unit test cases.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.domain.BalanceReconcilerTest"`
+- [x] Build succeeds: `.\gradlew.bat compileDebugKotlin`
+- [x] Manual check: Verify `originalAmountPaise` vs `effectiveAmountPaise` separation in unit test cases.
 
 **Dependencies:** Task 2, Task 3
 
