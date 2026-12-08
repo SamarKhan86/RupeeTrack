@@ -32,6 +32,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rupeetrack.app.AppContainer
 import com.rupeetrack.app.ui.components.FloatingPillBottomBar
 import com.rupeetrack.app.ui.components.RupeeTrackTopBar
+import com.rupeetrack.app.ui.screens.home.HomeScreen
+import com.rupeetrack.app.ui.screens.home.HomeViewModel
 import com.rupeetrack.app.ui.screens.login.ImapLoginScreen
 import com.rupeetrack.app.ui.screens.login.ImapLoginViewModel
 import com.rupeetrack.app.ui.theme.RupeeTrackTheme
@@ -151,9 +153,30 @@ fun RupeeTrackApp(appContainer: AppContainer) {
                     )
                 }
                 composable(Routes.HOME) {
-                    ShellPlaceholderScreen(
-                        title = "Home Dashboard",
-                        subtitle = "Monthly spend ring, bento stats, and live balance."
+                    val homeViewModel: HomeViewModel = viewModel(
+                        factory = HomeViewModel.factory(appContainer)
+                    )
+                    HomeScreen(
+                        viewModel = homeViewModel,
+                        onSeeAllTransactions = {
+                            navController.navigate(Routes.ACTIVITY) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        onTransactionClick = { tx ->
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("Selected ${tx.merchantName}")
+                            }
+                        },
+                        onShowMessage = { message ->
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar(message)
+                            }
+                        }
                     )
                 }
                 composable(Routes.TRENDS) {

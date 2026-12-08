@@ -289,14 +289,14 @@ Source spec: `SPEC.md`
 **Description:** Build Screen 2 (`HomeScreen` + `HomeViewModel`) featuring the Current Month Hero Card (month title, `% vs previous month` delta pill, `₹X left` / `₹X over`, Compose Canvas Donut Ring with center `Spent`, top 4 categories), 3 Bento Stat Tiles (`Budget Cap` tappable to edit, `Daily Avg`, `Alerts`), Latest 3 transactions (`See All` → Activity), and `Current Balance` card (`HDFC •• 6885`, `Last updated`, `Refresh`).
 
 **Acceptance criteria:**
-- [ ] Monthly spend, top 4 categories, and `Daily Avg` exclude `CREDIT` (`Income`) and `isExcludedFromSpend == true` transactions, and use `effectiveAmountPaise`.
-- [ ] Tapping `Budget Cap` opens an Edit Budget Cap dialog/sheet that persists `monthlyBudgetPaise` and updates `₹X left` / `₹X over` immediately.
-- [ ] `Current Balance` displays `BalanceReconciler` output (`originalAmountPaise`) and `Refresh` triggers manual IMAP sync.
+- [x] Monthly spend, top 4 categories, and `Daily Avg` exclude `CREDIT` (`Income`) and `isExcludedFromSpend == true` transactions, and use `effectiveAmountPaise`.
+- [x] Tapping `Budget Cap` opens an Edit Budget Cap dialog/sheet that persists `monthlyBudgetPaise` and updates `₹X left` / `₹X over` immediately.
+- [x] `Current Balance` displays `BalanceReconciler` output (`originalAmountPaise`) and `Refresh` triggers manual IMAP sync.
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.ui.HomeViewModelTest"`
-- [ ] Build succeeds: `.\gradlew.bat assembleDebug`
-- [ ] Manual check: Verify donut ring, 3 bento tiles, and balance card in both Kawaii Dark and Cream Studio.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.ui.HomeViewModelTest"`
+- [x] Build succeeds: `.\gradlew.bat assembleDebug`
+- [x] Manual check: Verify donut ring, 3 bento tiles, and balance card in both Kawaii Dark and Cream Studio.
 
 **Dependencies:** Task 4, Task 7, Task 9, Task 10
 
