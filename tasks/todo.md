@@ -232,14 +232,14 @@ Source spec: `SPEC.md`
 **Description:** Implement the **Kawaii Dark** ("Midnight Berry") and **Cream Studio** ("Warm Tactile") color tokens, typography (`tabular-nums` helper), shape tokens, persistent top app bar (`RupeeTrack`, `IMAP Synced • Local Only` / `Demo Mode` pill, theme toggle, manual Sync button), and floating pill bottom navigation bar (`Home`, `Trends`, `Activity`, `Rules`).
 
 **Acceptance criteria:**
-- [ ] Exact hex tokens from `SPEC.md` Section 7.1 (Kawaii Dark) and Section 7.2 (Cream Studio) are wired into `RupeeTrackTheme` with instant runtime switching.
-- [ ] Shared currency formatter formats Indian `₹` figures with `fontFeatureSettings = "tnum"`.
-- [ ] Navigation graph wires all 5 routes (`ImapLogin`, `Home`, `Trends`, `Activity`, `Rules`) with floating pill bottom bar hidden on `ImapLogin`.
+- [x] Exact hex tokens from `SPEC.md` Section 7.1 (Kawaii Dark) and Section 7.2 (Cream Studio) are wired into `RupeeTrackTheme` with instant runtime switching.
+- [x] Shared currency formatter formats Indian `₹` figures with `fontFeatureSettings = "tnum"`.
+- [x] Navigation graph wires all 5 routes (`ImapLogin`, `Home`, `Trends`, `Activity`, `Rules`) with floating pill bottom bar hidden on `ImapLogin`.
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.ui.CurrencyFormatterTest"`
-- [ ] Build succeeds: `.\gradlew.bat assembleDebug`
-- [ ] Manual check: Verify theme toggle updates surface/accent tokens cleanly.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.ui.CurrencyFormatterTest"`
+- [x] Build succeeds: `.\gradlew.bat assembleDebug`
+- [x] Manual check: Verify theme toggle updates surface/accent tokens cleanly.
 
 **Dependencies:** Task 1, Task 6
 

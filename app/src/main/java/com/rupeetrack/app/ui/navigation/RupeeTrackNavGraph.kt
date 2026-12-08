@@ -1,0 +1,208 @@
+package com.rupeetrack.app.ui.navigation
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.rupeetrack.app.AppContainer
+import com.rupeetrack.app.ui.components.FloatingPillBottomBar
+import com.rupeetrack.app.ui.components.RupeeTrackTopBar
+import com.rupeetrack.app.ui.theme.RupeeTrackTheme
+import kotlinx.coroutines.launch
+
+object Routes {
+    const val IMAP_LOGIN = "imap_login"
+    const val HOME = "home"
+    const val TRENDS = "trends"
+    const val ACTIVITY = "activity"
+    const val RULES = "rules"
+}
+
+@Composable
+fun RupeeTrackApp(appContainer: AppContainer) {
+    val preferences by appContainer.userPreferencesStore.preferencesFlow.collectAsStateWithLifecycle()
+    val credentials by appContainer.credentialStore.credentialsFlow.collectAsStateWithLifecycle()
+
+    RupeeTrackTheme(themeMode = preferences.themeMode) {
+        val colors = RupeeTrackTheme.colors
+        val navController = rememberNavController()
+        val backStackEntry by navController.currentBackStackEntryAsState()
+        val currentRoute = backStackEntry?.destination?.route
+        val snackbarHostState = remember { SnackbarHostState() }
+        val coroutineScope = rememberCoroutineScope()
+        var isSyncing by remember { mutableStateOf(false) }
+
+        val initialRoute = remember {
+            if (appContainer.credentialStore.hasCredentials() ||
+                appContainer.userPreferencesStore.getPreferences().isDemoMode
+            ) {
+                Routes.HOME
+            } else {
+                Routes.IMAP_LOGIN
+            }
+        }
+
+        val showChrome = currentRoute != null && currentRoute != Routes.IMAP_LOGIN
+        val statusBadgeText = when {
+            preferences.isDemoMode -> "Demo Mode • Local"
+            credentials != null -> "IMAP Synced • Local Only"
+            else -> "100% Local • Read-Only"
+        }
+
+        Scaffold(
+            containerColor = colors.surface,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            topBar = {
+                if (showChrome) {
+                    RupeeTrackTopBar(
+                        themeMode = preferences.themeMode,
+                        statusBadgeText = statusBadgeText,
+                        showSyncButton = credentials != null,
+                        isSyncing = isSyncing,
+                        onToggleTheme = { appContainer.userPreferencesStore.toggleThemeMode() },
+                        onSyncClick = {
+                            if (credentials != null && !isSyncing) {
+                                isSyncing = true
+                                coroutineScope.launch {
+                                    try {
+                                        val result = appContainer.syncCoordinator.syncNow()
+                                        snackbarHostState.showSnackbar(
+                                            "Synced ${result.newTransactionsCount} new alerts"
+                                        )
+                                    } catch (t: Throwable) {
+                                        snackbarHostState.showSnackbar(
+                                            t.message ?: "IMAP sync failed"
+                                        )
+                                    } finally {
+                                        isSyncing = false
+                                    }
+                                }
+                            }
+                        }
+                    )
+                }
+            },
+            bottomBar = {
+                if (showChrome) {
+                    FloatingPillBottomBar(
+                        currentRoute = currentRoute,
+                        onNavigate = { route ->
+                            if (route != currentRoute) {
+                                navController.navigate(route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+        ) { innerPadding ->
+            NavHost(
+                navController = navController,
+                startDestination = initialRoute,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                composable(Routes.IMAP_LOGIN) {
+                    ShellPlaceholderScreen(
+                        title = "IMAP Login",
+                        subtitle = "First-time setup screen will be wired in Task 10."
+                    )
+                }
+                composable(Routes.HOME) {
+                    ShellPlaceholderScreen(
+                        title = "Home Dashboard",
+                        subtitle = "Monthly spend ring, bento stats, and live balance."
+                    )
+                }
+                composable(Routes.TRENDS) {
+                    ShellPlaceholderScreen(
+                        title = "Trends",
+                        subtitle = "Interactive 6-month spend bar chart and breakdown."
+                    )
+                }
+                composable(Routes.ACTIVITY) {
+                    ShellPlaceholderScreen(
+                        title = "Activity",
+                        subtitle = "Date-grouped transactions, search, and tag filters."
+                    )
+                }
+                composable(Routes.RULES) {
+                    ShellPlaceholderScreen(
+                        title = "Merchant Rules",
+                        subtitle = "Read-only IMAP sync controls and deterministic rules."
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShellPlaceholderScreen(
+    title: String,
+    subtitle: String
+) {
+    val colors = RupeeTrackTheme.colors
+    val shapes = RupeeTrackTheme.shapes
+    val typography = RupeeTrackTheme.typography
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(shapes.cardLarge),
+            color = colors.surfaceCard,
+            border = BorderStroke(shapes.cardBorderWidth, colors.border),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = typography.headlineMedium,
+                    color = colors.onSurfaceCard
+                )
+                Text(
+                    text = subtitle,
+                    style = typography.bodyMedium,
+                    color = colors.onSurfaceMuted
+                )
+            }
+        }
+    }
+}
