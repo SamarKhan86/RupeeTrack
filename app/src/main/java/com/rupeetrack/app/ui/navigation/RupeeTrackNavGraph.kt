@@ -28,9 +28,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rupeetrack.app.AppContainer
 import com.rupeetrack.app.ui.components.FloatingPillBottomBar
 import com.rupeetrack.app.ui.components.RupeeTrackTopBar
+import com.rupeetrack.app.ui.screens.login.ImapLoginScreen
+import com.rupeetrack.app.ui.screens.login.ImapLoginViewModel
 import com.rupeetrack.app.ui.theme.RupeeTrackTheme
 import kotlinx.coroutines.launch
 
@@ -133,9 +136,18 @@ fun RupeeTrackApp(appContainer: AppContainer) {
                     .padding(innerPadding)
             ) {
                 composable(Routes.IMAP_LOGIN) {
-                    ShellPlaceholderScreen(
-                        title = "IMAP Login",
-                        subtitle = "First-time setup screen will be wired in Task 10."
+                    val loginViewModel: ImapLoginViewModel = viewModel(
+                        factory = ImapLoginViewModel.factory(appContainer)
+                    )
+                    ImapLoginScreen(
+                        viewModel = loginViewModel,
+                        themeMode = preferences.themeMode,
+                        onToggleTheme = { appContainer.userPreferencesStore.toggleThemeMode() },
+                        onNavigateToHome = {
+                            navController.navigate(Routes.HOME) {
+                                popUpTo(Routes.IMAP_LOGIN) { inclusive = true }
+                            }
+                        }
                     )
                 }
                 composable(Routes.HOME) {

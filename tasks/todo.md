@@ -258,14 +258,14 @@ Source spec: `SPEC.md`
 **Description:** Build Screen 1 (`ImapLoginScreen` + `ImapLoginViewModel`) with provider chips (`Gmail`, `Outlook`, `Yahoo`, `Custom`), Email & App Password inputs (visibility toggle + 2-Step Verification helper), editable Server/Port/Folder (`INBOX`) with SSL/TLS badge, `Test Connection`, `Connect & Sync Alerts` (with progress indicator), privacy note, and `Continue with Demo Data`.
 
 **Acceptance criteria:**
-- [ ] Selecting provider chips auto-fills host and port `993` while allowing `Custom` edits.
-- [ ] `Test Connection` runs `Folder.READ_ONLY` auth check and displays inline latency/status without saving credentials.
-- [ ] `Connect & Sync Alerts` saves encrypted credentials, runs initial 6-month sync, and navigates to `Home`; `Continue with Demo Data` seeds demo data and navigates to `Home`.
+- [x] Selecting provider chips auto-fills host and port `993` while allowing `Custom` edits.
+- [x] `Test Connection` runs `Folder.READ_ONLY` auth check and displays inline latency/status without saving credentials.
+- [x] `Connect & Sync Alerts` saves encrypted credentials, runs initial 6-month sync, and navigates to `Home`; `Continue with Demo Data` seeds demo data and navigates to `Home`.
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.ui.ImapLoginViewModelTest"`
-- [ ] Build succeeds: `.\gradlew.bat assembleDebug`
-- [ ] Manual check: Verify app launches on Screen 1 when unconfigured and routes to `Home` when configured or in Demo Mode.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.ui.ImapLoginViewModelTest"`
+- [x] Build succeeds: `.\gradlew.bat assembleDebug`
+- [x] Manual check: Verify app launches on Screen 1 when unconfigured and routes to `Home` when configured or in Demo Mode.
 
 **Dependencies:** Task 6, Task 7, Task 8, Task 9
 
@@ -279,8 +279,8 @@ Source spec: `SPEC.md`
 ---
 
 ## Checkpoint: After Tasks 9–10
-- [ ] APK builds and launches into Screen 1
-- [ ] Theme toggle works on Screen 1 and Demo Data enters Home cleanly
+- [x] APK builds and launches into Screen 1
+- [x] Theme toggle works on Screen 1 and Demo Data enters Home cleanly
 
 ---
 
