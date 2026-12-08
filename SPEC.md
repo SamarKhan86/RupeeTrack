@@ -1,6 +1,6 @@
 # RupeeTrack — Product & Technical Specification
 
-**Version:** 1.2  
+**Version:** 1.3  
 **Last Updated:** 2026-12-08  
 **Target Platform:** Native Android (Kotlin + Jetpack Compose, APK)  
 **Target User:** Single personal user tracking one HDFC Bank account  
@@ -46,13 +46,13 @@ On the **IMAP Login** screen, the user enters:
 - When syncing for the first time (no `lastSyncedUid` recorded):
   - Calculate `sinceDate = today - 6 calendar months` in IST (`Asia/Kolkata`, e.g., `2026-06-08` when run on `2026-12-08`).
   - Run a server-side IMAP `SEARCH` using only standard Jakarta Mail `SearchTerm` classes (`AndTerm`, `OrTerm`, `FromStringTerm`, `SentDateTerm`) combining `SentDate >= sinceDate` and `FROM` matching `alerts@hdfcbank.bank.in` OR `alerts@hdfcbank.net`.
-  - Session properties set `mail.imaps.peek = "true"`, `mail.imaps.partialfetch = "false"`, and `mail.imaps.fetchsize = "1048576"` (1 MB) with `Folder.READ_ONLY`.
+  - Session properties set `mail.imaps.ssl.checkserveridentity = "true"`, `mail.imaps.peek = "true"`, `mail.imaps.partialfetch = "false"`, and `mail.imaps.fetchsize = "1048576"` (1 MB) with `Folder.READ_ONLY`.
   - **Newest-First Streaming & Non-Blocking Backfill:**
     - Prefetch lightweight `FetchProfile` metadata (`FetchProfile.Item.ENVELOPE`, `UIDFolder.FetchProfileItem.UID`, and `"Message-ID"`) across matched messages in chunks of `200`, then sort strictly newest-first by `(sentDate ?: receivedDate)` descending (with UID descending as tie-breaker) so the current month always streams before older months.
     - Download and parse message bodies in batches of `50`, inserting each batch into Room immediately so `Flow` observers (Home, Trends, Activity) update live.
     - On first-time login (`Connect & Sync Alerts`), save encrypted credentials and navigate to **Home** as soon as the first batch of `50` completes, while the remaining 6-month backfill continues in `AppContainer.appScope`.
-    - `SyncCoordinator.isSyncing: StateFlow<Boolean>` drives the top app bar sync spinner until all background batches finish.
-    - `lastSyncedUid` and `uidValidity` are persisted **only after** the full sync completes so an interrupted backfill safely resumes via idempotent deduplication.
+    - `SyncCoordinator.isSyncing: StateFlow<Boolean>` drives the top app bar sync spinner until all background batches finish. `SyncCoordinator` serializes concurrent manual sync calls with a `Mutex`, checks cooperative cancellation and credential presence between batches, and exposes `cancelActiveSync()` so disconnecting mid-backfill aborts cleanly.
+    - `lastSyncedUid` and `uidValidity` are persisted **only after** the full sync completes (and only while credentials remain configured) so an interrupted or cancelled backfill safely resumes via idempotent deduplication without persisting stale `SyncStateEntity`.
   - This ensures the 6-month **Trends** bar chart and current-month **Home** dashboard populate immediately on first launch.
 
 ### 2.3 Incremental Sync
@@ -82,7 +82,7 @@ All rules below are derived directly from the real HDFC Bank InstaAlert fixtures
 ### 3.1 Sender & Pre-Filtering
 - **Accepted Senders:** `alerts@hdfcbank.bank.in` (primary), `alerts@hdfcbank.net` (secondary legacy fallback).
 - **HTML / Multipart Normalization:**
-  1. Prefer `text/plain` part if present and complete; otherwise extract text from `text/html` using Jsoup (`Jsoup.parse(html).text()` or structured block text).
+  1. Prefer `text/plain` part if present and complete; if `text/plain` is blank or a non-blank stub that does not match an HDFC template, fall back to extracting text from `text/html` using Jsoup (`Jsoup.parse(html).text()`). Malformed dates or amounts return `Ignored` instead of aborting the sync batch.
   2. Replace non-breaking spaces (`\u00A0` / `&nbsp;`) with regular spaces, collapse multiple spaces/newlines into single spaces where appropriate, and trim.
   3. Ignore promotional header banners (`HDFC Bank Festive Treats...`) and security footers (`Stay safe - there is no such thing as a digital arrest...`).
 - **Gmail Threading Note:** Gmail web UI groups multiple UPI alerts with the same subject into a thread, but IMAP exposes each email as a distinct RFC-822 message with its own `UID` and `Message-ID`. Each message MUST be parsed individually.
@@ -282,7 +282,7 @@ The app implements all 5 screens from the Stitch `RupeeTrack` project with a flo
 - **IMAP Read-Only Sync Card:**
   - Status badge (`Connected` in green/mint or `Demo Mode`), last parsed alert timestamp, sender address (`alerts@hdfcbank.bank.in`), alerts parsed this month.
   - `Sync Email Alerts Now` primary button + `"100% local on-device parsing • Zero cloud uploads"` caption.
-  - **Disconnect / Reconfigure IMAP** button (with confirmation dialog; clears Keystore credentials and navigates back to IMAP Login, with an option to keep existing local transactions/rules or wipe local data).
+  - **Disconnect / Reconfigure IMAP** button (with confirmation dialog; cancels any active background backfill via `cancelActiveSync()`, clears Keystore credentials, and navigates back to IMAP Login, with an option to keep existing local transactions/rules or wipe local data).
 - **Deterministic Merchant Rules Section:**
   - Header with `<N> Active` badge + `+ New Rule` button.
   - Rule Cards: Wrapping `FlowRow` layout with `KEYWORDS` monospace chip (`maxLines = 2`) `→ Category` pill (`maxLines = 1`, `softWrap = false` so long names like `Subscriptions` never wrap), `"Matched N alerts this month"`, Active/Paused toggle switch, and tap-to-edit/delete.
