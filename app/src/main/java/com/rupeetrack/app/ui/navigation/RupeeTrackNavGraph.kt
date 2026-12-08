@@ -61,6 +61,7 @@ fun RupeeTrackApp(appContainer: AppContainer) {
         val snackbarHostState = remember { SnackbarHostState() }
         val coroutineScope = rememberCoroutineScope()
         val isSyncing by appContainer.syncCoordinator.isSyncing.collectAsStateWithLifecycle()
+        val syncError by appContainer.syncCoordinator.lastSyncError.collectAsStateWithLifecycle()
         var pendingActivityMonth by remember { mutableStateOf<YearMonth?>(null) }
 
         val detailViewModel: TransactionDetailViewModel = viewModel(
@@ -75,6 +76,14 @@ fun RupeeTrackApp(appContainer: AppContainer) {
             if (msg != null) {
                 snackbarHostState.showSnackbar(msg)
                 detailViewModel.clearFeedbackMessage()
+            }
+        }
+
+        LaunchedEffect(syncError) {
+            val msg = syncError
+            if (msg != null) {
+                snackbarHostState.showSnackbar(msg)
+                appContainer.syncCoordinator.clearLastSyncError()
             }
         }
 

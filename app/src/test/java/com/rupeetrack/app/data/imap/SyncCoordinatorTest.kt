@@ -624,6 +624,64 @@ class SyncCoordinatorTest {
         assertEquals(0, txDao.getAll().size)
     }
 
+    @Test
+    fun `mid-backfill SocketTimeoutException resets isSyncing to false keeps lastSyncedUid null and surfaces retryable error`() = runTest {
+        val txDao = FakeTransactionDao()
+        val syncStateDao = FakeSyncStateDao()
+
+        val decMsg = RawEmailMessage(
+            messageId = "<upi-dec-1@hdfcbank.bank.in>",
+            imapUid = 100L,
+            from = "alerts@hdfcbank.bank.in",
+            subject = "You have done a UPI txn. Check details!",
+            sentEpochMs = istEpochMs(2026, 12, 8, 12, 0),
+            textBody = "Rs. 150.00 is debited from your account ending 6885 towards VPA a@ybl (BLINKIT) on 08-12-26. UPI transaction reference no: 777777777771."
+        )
+
+        val timeoutClient = object : ImapClient {
+            override suspend fun testConnection(credentials: ImapCredentials) =
+                ImapConnectionTestResult(true, 10L, 1)
+
+            override suspend fun fetchHdfcAlerts(
+                credentials: ImapCredentials,
+                storedUidValidity: Long?,
+                lastSyncedUid: Long?,
+                nowEpochMs: Long,
+                batchSize: Int,
+                onBatch: suspend (List<RawEmailMessage>) -> Unit
+            ): ImapFetchResult {
+                onBatch(listOf(decMsg))
+                throw java.net.SocketTimeoutException("Read timed out")
+            }
+        }
+
+        val coordinator = SyncCoordinator(
+            imapClient = timeoutClient,
+            credentialStore = FakeImapCredentialStore(
+                ImapCredentials("imap.gmail.com", 993, "INBOX", "user@gmail.com", "pass")
+            ),
+            transactionDao = txDao,
+            merchantRuleDao = FakeMerchantRuleDao(),
+            balanceSnapshotDao = FakeBalanceSnapshotDao(),
+            syncStateDao = syncStateDao,
+            clock = { istEpochMs(2026, 12, 8, 13, 0) }
+        )
+
+        coordinator.startInitialSyncAndContinueInBackground(this)
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(coordinator.isSyncing.value)
+        assertNull(syncStateDao.get())
+        assertEquals(1, txDao.getAll().size)
+        val error = coordinator.lastSyncError.value
+        assertNotNull(error)
+        assertTrue(error!!.contains("Read timed out"))
+        assertTrue(error.contains("retry", ignoreCase = true))
+
+        coordinator.clearLastSyncError()
+        assertNull(coordinator.lastSyncError.value)
+    }
+
     private class FakeImapClient(
         private val fetchResult: ImapFetchResult
     ) : ImapClient {

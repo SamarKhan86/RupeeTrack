@@ -65,6 +65,13 @@ class SyncCoordinator(
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
+    private val _lastSyncError = MutableStateFlow<String?>(null)
+    val lastSyncError: StateFlow<String?> = _lastSyncError.asStateFlow()
+
+    fun clearLastSyncError() {
+        _lastSyncError.value = null
+    }
+
     fun cancelActiveSync() {
         activeBackgroundJob?.cancel()
         activeBackgroundJob = null
@@ -74,6 +81,7 @@ class SyncCoordinator(
         val credentials = credentialStore.getCredentials()
             ?: throw IllegalStateException("IMAP credentials are not configured")
 
+        _lastSyncError.value = null
         _isSyncing.value = true
         try {
             val existingState = syncStateDao.get()
@@ -101,7 +109,14 @@ class SyncCoordinator(
                     throw CancellationException("IMAP disconnected during sync")
                 }
                 for (rawEmail in batch) {
-                    when (val parsed = parser.parse(rawEmail)) {
+                    val parsed = try {
+                        parser.parse(rawEmail)
+                    } catch (t: Throwable) {
+                        if (t is CancellationException) throw t
+                        ignoredCount++
+                        continue
+                    }
+                    when (parsed) {
                         is ParsedEmailResult.Ignored -> {
                             ignoredCount++
                         }
@@ -217,6 +232,8 @@ class SyncCoordinator(
             } catch (t: Throwable) {
                 if (!firstBatchDone.isCompleted) {
                     firstBatchDone.completeExceptionally(t)
+                } else if (t !is CancellationException) {
+                    _lastSyncError.value = formatRetryableSyncError(t)
                 }
             }
         }
@@ -293,6 +310,11 @@ class SyncCoordinator(
             transactions = interveningTransactions
         )
         return balanceSnapshotDao.insertIgnore(reconciled) != -1L
+    }
+
+    private fun formatRetryableSyncError(error: Throwable): String {
+        val detail = error.message?.takeIf { it.isNotBlank() } ?: error::class.java.simpleName
+        return "Sync interrupted: $detail. Tap Sync to retry."
     }
 
     private fun maxTimestamp(current: Long?, candidate: Long): Long =

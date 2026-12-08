@@ -5,10 +5,12 @@ import com.rupeetrack.app.domain.model.RawEmailMessage
 import jakarta.mail.Address
 import jakarta.mail.FetchProfile
 import jakarta.mail.Folder
+import jakarta.mail.FolderClosedException
 import jakarta.mail.Message
 import jakarta.mail.Multipart
 import jakarta.mail.Part
 import jakarta.mail.Session
+import jakarta.mail.StoreClosedException
 import jakarta.mail.UIDFolder
 import jakarta.mail.search.AndTerm
 import jakarta.mail.search.ComparisonTerm
@@ -16,10 +18,13 @@ import jakarta.mail.search.FromStringTerm
 import jakarta.mail.search.OrTerm
 import jakarta.mail.search.SearchTerm
 import jakarta.mail.search.SentDateTerm
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.net.SocketTimeoutException
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Date
@@ -67,6 +72,9 @@ internal fun computeFetchStrategy(
         else -> ImapFetchStrategy.IncrementalByUid(minUid = lastSyncedUid + 1L)
     }
 }
+
+internal fun <T> orderCandidatesNewestFirst(messages: List<T>): List<T> =
+    messages.asReversed()
 
 internal fun <T> sortNewestFirst(
     items: List<T>,
@@ -169,33 +177,39 @@ class JakartaImapClient : ImapClient {
 
             if (candidateMessages.isNotEmpty()) {
                 val metadataProfile = buildHdfcFetchProfile()
-                for (metaChunk in candidateMessages.toList().chunked(METADATA_CHUNK_SIZE)) {
-                    folder.fetch(metaChunk.toTypedArray(), metadataProfile)
-                }
-
-                val sortedNewestFirst = sortNewestFirst(
-                    items = candidateMessages.map { msg ->
-                        val sentMs = (msg.sentDate ?: msg.receivedDate)?.time ?: 0L
-                        Triple(msg, sentMs, uidFolder.getUID(msg))
-                    },
-                    sentEpochMs = { it.second },
-                    uid = { it.third }
-                )
-
                 val chunkSize = batchSize.coerceAtLeast(1)
+                val newestFirstCandidates = orderCandidatesNewestFirst(candidateMessages.toList())
 
-                for (chunk in sortedNewestFirst.chunked(chunkSize)) {
+                for (chunk in newestFirstCandidates.chunked(chunkSize)) {
                     currentCoroutineContext().ensureActive()
-                    val batchMessages = chunk.map { (msg, _, uid) ->
-                        toRawEmailMessage(msg, uid)
+                    folder.fetch(chunk.toTypedArray(), metadataProfile)
+
+                    val sortedChunk = sortNewestFirst(
+                        items = chunk.map { msg ->
+                            val sentMs = (msg.sentDate ?: msg.receivedDate)?.time ?: 0L
+                            Triple(msg, sentMs, uidFolder.getUID(msg))
+                        },
+                        sentEpochMs = { it.second },
+                        uid = { it.third }
+                    )
+
+                    val batchMessages = mutableListOf<RawEmailMessage>()
+                    for ((msg, _, uid) in sortedChunk) {
+                        currentCoroutineContext().ensureActive()
+                        if (highestUid == null || uid > highestUid) {
+                            highestUid = uid
+                        }
+                        try {
+                            batchMessages.add(toRawEmailMessage(msg, uid))
+                        } catch (t: Throwable) {
+                            if (t is CancellationException) throw t
+                            if (!folder.isOpen || isConnectionFailure(t)) throw t
+                            // Skip malformed MIME/HTML message so one bad alert never stalls backfill.
+                        }
                     }
                     if (batchMessages.isNotEmpty()) {
                         allParsedMessages.addAll(batchMessages)
                         onBatch(batchMessages)
-                    }
-                    val chunkMaxUid = chunk.maxOfOrNull { it.third }
-                    if (chunkMaxUid != null && (highestUid == null || chunkMaxUid > highestUid)) {
-                        highestUid = chunkMaxUid
                     }
                 }
             }
@@ -250,9 +264,9 @@ class JakartaImapClient : ImapClient {
             put("mail.imaps.peek", "true")
             put("mail.imaps.partialfetch", "false")
             put("mail.imaps.fetchsize", FETCH_SIZE_BYTES)
-            put("mail.imaps.connectiontimeout", TIMEOUT_MS)
-            put("mail.imaps.timeout", TIMEOUT_MS)
-            put("mail.imaps.writetimeout", TIMEOUT_MS)
+            put("mail.imaps.connectiontimeout", CONNECTION_TIMEOUT_MS)
+            put("mail.imaps.timeout", READ_TIMEOUT_MS)
+            put("mail.imaps.writetimeout", WRITE_TIMEOUT_MS)
         }
 
     internal fun buildHdfcFetchProfile(): FetchProfile =
@@ -312,12 +326,28 @@ class JakartaImapClient : ImapClient {
         }
     }
 
+    private fun isConnectionFailure(error: Throwable): Boolean {
+        var current: Throwable? = error
+        while (current != null) {
+            if (current is FolderClosedException ||
+                current is StoreClosedException ||
+                current is SocketTimeoutException ||
+                current is IOException
+            ) {
+                return true
+            }
+            current = current.cause
+        }
+        return false
+    }
+
     companion object {
         private const val PRIMARY_HDFC_SENDER = "alerts@hdfcbank.bank.in"
         private const val LEGACY_HDFC_SENDER = "alerts@hdfcbank.net"
-        private const val TIMEOUT_MS = "15000"
+        private const val CONNECTION_TIMEOUT_MS = "15000"
+        private const val READ_TIMEOUT_MS = "30000"
+        private const val WRITE_TIMEOUT_MS = "15000"
         private const val FETCH_SIZE_BYTES = "1048576"
-        private const val METADATA_CHUNK_SIZE = 200
         const val DEFAULT_BATCH_SIZE = 50
     }
 }

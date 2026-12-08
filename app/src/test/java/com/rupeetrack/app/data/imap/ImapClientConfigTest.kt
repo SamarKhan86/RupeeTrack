@@ -27,6 +27,9 @@ class ImapClientConfigTest {
         assertEquals("1048576", props.getProperty("mail.imaps.fetchsize"))
         assertEquals("true", props.getProperty("mail.imaps.peek"))
         assertEquals("true", props.getProperty("mail.imaps.ssl.checkserveridentity"))
+        assertEquals("15000", props.getProperty("mail.imaps.connectiontimeout"))
+        assertEquals("30000", props.getProperty("mail.imaps.timeout"))
+        assertEquals("15000", props.getProperty("mail.imaps.writetimeout"))
     }
 
     @Test
@@ -53,5 +56,29 @@ class ImapClientConfigTest {
         )
 
         assertEquals(listOf("Dec", "Nov", "Jul"), sorted.map { it.label })
+    }
+
+    @Test
+    fun `orderCandidatesNewestFirst reverses ascending search results before chunking so December is in first batch`() {
+        val ascendingSearchResults = (1..75).map { uid ->
+            val month = when {
+                uid <= 25 -> "Jul"
+                uid <= 50 -> "Oct"
+                else -> "Dec"
+            }
+            uid to month
+        }
+
+        val chunks = orderCandidatesNewestFirst(ascendingSearchResults).chunked(50)
+
+        assertEquals(2, chunks.size)
+        // First chunk of 50 starts at UID 75 (Dec) down to UID 26 (Oct)
+        assertEquals(75, chunks[0].first().first)
+        assertEquals("Dec", chunks[0].first().second)
+        assertEquals(26, chunks[0].last().first)
+        // Second chunk of 25 ends at UID 1 (Jul)
+        assertEquals(25, chunks[1].first().first)
+        assertEquals(1, chunks[1].last().first)
+        assertEquals("Jul", chunks[1].last().second)
     }
 }
