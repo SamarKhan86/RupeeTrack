@@ -36,4 +36,21 @@ class ImapClientConfigTest {
         assertTrue(profile.contains(UIDFolder.FetchProfileItem.UID))
         assertTrue(profile.headerNames.contains("Message-ID"))
     }
+
+    @Test
+    fun `sortNewestFirst orders December before November before July even if July has higher UID`() {
+        data class StubMsg(val label: String, val sentMs: Long, val uid: Long)
+
+        val julyHighUid = StubMsg("Jul", sentMs = 1_783_000_000_000L, uid = 999L)
+        val novMidUid = StubMsg("Nov", sentMs = 1_794_000_000_000L, uid = 500L)
+        val decLowUid = StubMsg("Dec", sentMs = 1_796_000_000_000L, uid = 100L)
+
+        val sorted = sortNewestFirst(
+            items = listOf(julyHighUid, novMidUid, decLowUid),
+            sentEpochMs = { it.sentMs },
+            uid = { it.uid }
+        )
+
+        assertEquals(listOf("Dec", "Nov", "Jul"), sorted.map { it.label })
+    }
 }

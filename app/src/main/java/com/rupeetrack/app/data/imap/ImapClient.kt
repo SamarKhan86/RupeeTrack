@@ -66,6 +66,14 @@ internal fun computeFetchStrategy(
     }
 }
 
+internal fun <T> sortNewestFirst(
+    items: List<T>,
+    sentEpochMs: (T) -> Long,
+    uid: (T) -> Long
+): List<T> = items.sortedWith(
+    compareByDescending<T> { sentEpochMs(it) }.thenByDescending { uid(it) }
+)
+
 interface ImapClient {
     suspend fun testConnection(credentials: ImapCredentials): ImapConnectionTestResult
 
@@ -158,30 +166,31 @@ class JakartaImapClient : ImapClient {
             var highestUid: Long? = lastSyncedUid
 
             if (candidateMessages.isNotEmpty()) {
-                val uidProfile = FetchProfile().apply {
-                    add(UIDFolder.FetchProfileItem.UID)
+                val metadataProfile = buildHdfcFetchProfile()
+                for (metaChunk in candidateMessages.toList().chunked(METADATA_CHUNK_SIZE)) {
+                    folder.fetch(metaChunk.toTypedArray(), metadataProfile)
                 }
-                folder.fetch(candidateMessages, uidProfile)
 
-                val sortedNewestFirst = candidateMessages
-                    .map { msg -> msg to uidFolder.getUID(msg) }
-                    .sortedByDescending { it.second }
+                val sortedNewestFirst = sortNewestFirst(
+                    items = candidateMessages.map { msg ->
+                        val sentMs = (msg.sentDate ?: msg.receivedDate)?.time ?: 0L
+                        Triple(msg, sentMs, uidFolder.getUID(msg))
+                    },
+                    sentEpochMs = { it.second },
+                    uid = { it.third }
+                )
 
                 val chunkSize = batchSize.coerceAtLeast(1)
-                val fetchProfile = buildHdfcFetchProfile()
 
                 for (chunk in sortedNewestFirst.chunked(chunkSize)) {
-                    val chunkArray = chunk.map { it.first }.toTypedArray()
-                    folder.fetch(chunkArray, fetchProfile)
-
-                    val batchMessages = chunk.mapNotNull { (msg, uid) ->
+                    val batchMessages = chunk.mapNotNull { (msg, _, uid) ->
                         toRawEmailMessage(msg, uid)
                     }
                     if (batchMessages.isNotEmpty()) {
                         allParsedMessages.addAll(batchMessages)
                         onBatch(batchMessages)
                     }
-                    val chunkMaxUid = chunk.maxOfOrNull { it.second }
+                    val chunkMaxUid = chunk.maxOfOrNull { it.third }
                     if (chunkMaxUid != null && (highestUid == null || chunkMaxUid > highestUid)) {
                         highestUid = chunkMaxUid
                     }
@@ -304,6 +313,7 @@ class JakartaImapClient : ImapClient {
         private const val LEGACY_HDFC_SENDER = "alerts@hdfcbank.net"
         private const val TIMEOUT_MS = "15000"
         private const val FETCH_SIZE_BYTES = "1048576"
+        private const val METADATA_CHUNK_SIZE = 200
         const val DEFAULT_BATCH_SIZE = 50
     }
 }
