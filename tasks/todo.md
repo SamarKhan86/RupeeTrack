@@ -373,14 +373,14 @@ Source spec: `SPEC.md`
 **Description:** Implement the **Transaction Detail Bottom Sheet** (metadata, original vs edited amount with `Reset to Original`, `isCategoryManuallySet` category picker, `Exclude from monthly spend` switch, note & `#tag` editor with `#` insert button and tag extraction) and the **Inline `+ Tag Rule` Bottom Sheet** (pre-filled keyword, category chips, `Save Rule & Tag` applying retroactively).
 
 **Acceptance criteria:**
-- [ ] Editing amount sets `isAmountEdited = true` and `effectiveAmountPaise` while preserving `originalAmountPaise` (displayed as `Original email: ₹X`) and `Reset to Original`.
-- [ ] Saving note extracts lowercase `#tag` tokens into `tagsCsv` for immediate Activity chip filtering.
-- [ ] `+ Tag Rule` creates an active `MerchantRuleEntity`, tags the originating transaction, and retroactively tags all matching non-manual transactions.
+- [x] Editing amount sets `isAmountEdited = true` and `effectiveAmountPaise` while preserving `originalAmountPaise` (displayed as `Original email: ₹X`) and `Reset to Original`.
+- [x] Saving note extracts lowercase `#tag` tokens into `tagsCsv` for immediate Activity chip filtering.
+- [x] `+ Tag Rule` creates an active `MerchantRuleEntity`, tags the originating transaction, and retroactively tags all matching non-manual transactions.
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.ui.TransactionDetailViewModelTest"`
-- [ ] Build succeeds: `.\gradlew.bat assembleDebug`
-- [ ] Manual check: Verify sheet opens from both Home recent rows and Activity rows.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.ui.TransactionDetailViewModelTest"`
+- [x] Build succeeds: `.\gradlew.bat assembleDebug`
+- [x] Manual check: Verify sheet opens from both Home recent rows and Activity rows.
 
 **Dependencies:** Task 5, Task 11, Task 13
 

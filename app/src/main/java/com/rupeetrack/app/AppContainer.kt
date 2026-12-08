@@ -7,6 +7,7 @@ import com.rupeetrack.app.data.imap.SyncCoordinator
 import com.rupeetrack.app.data.local.RupeeTrackDatabase
 import com.rupeetrack.app.data.prefs.EncryptedImapCredentialStore
 import com.rupeetrack.app.data.prefs.SharedPreferencesUserPreferencesStore
+import com.rupeetrack.app.data.repository.RuleRepository
 
 /**
  * Lightweight manual dependency container scoped to the application context.
@@ -38,6 +39,13 @@ class AppContainer(context: Context) {
             merchantRuleDao = database.merchantRuleDao(),
             balanceSnapshotDao = database.balanceSnapshotDao(),
             syncStateDao = database.syncStateDao()
+        )
+    }
+
+    val ruleRepository: RuleRepository by lazy {
+        RuleRepository(
+            ruleDao = database.merchantRuleDao(),
+            transactionDao = database.transactionDao()
         )
     }
 

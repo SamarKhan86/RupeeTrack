@@ -32,7 +32,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rupeetrack.app.AppContainer
 import com.rupeetrack.app.ui.components.FloatingPillBottomBar
+import com.rupeetrack.app.ui.components.QuickTagRuleSheet
 import com.rupeetrack.app.ui.components.RupeeTrackTopBar
+import com.rupeetrack.app.ui.components.TransactionDetailSheet
+import com.rupeetrack.app.ui.components.TransactionDetailViewModel
 import com.rupeetrack.app.ui.screens.activity.ActivityScreen
 import com.rupeetrack.app.ui.screens.activity.ActivityViewModel
 import com.rupeetrack.app.ui.screens.home.HomeScreen
@@ -67,6 +70,21 @@ fun RupeeTrackApp(appContainer: AppContainer) {
         val coroutineScope = rememberCoroutineScope()
         var isSyncing by remember { mutableStateOf(false) }
         var pendingActivityMonth by remember { mutableStateOf<YearMonth?>(null) }
+
+        val detailViewModel: TransactionDetailViewModel = viewModel(
+            factory = TransactionDetailViewModel.factory(appContainer)
+        )
+        val detailState by detailViewModel.detailState.collectAsStateWithLifecycle()
+        val quickTagState by detailViewModel.quickTagState.collectAsStateWithLifecycle()
+        val detailFeedback by detailViewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+        LaunchedEffect(detailFeedback) {
+            val msg = detailFeedback
+            if (msg != null) {
+                snackbarHostState.showSnackbar(msg)
+                detailViewModel.clearFeedbackMessage()
+            }
+        }
 
         val initialRoute = remember {
             if (appContainer.credentialStore.hasCredentials() ||
@@ -174,11 +192,7 @@ fun RupeeTrackApp(appContainer: AppContainer) {
                                 restoreState = true
                             }
                         },
-                        onTransactionClick = { tx ->
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar("Selected ${tx.merchantName}")
-                            }
-                        },
+                        onTransactionClick = detailViewModel::openDetail,
                         onShowMessage = { message ->
                             coroutineScope.launch {
                                 snackbarHostState.showSnackbar(message)
@@ -217,16 +231,8 @@ fun RupeeTrackApp(appContainer: AppContainer) {
                     }
                     ActivityScreen(
                         viewModel = activityViewModel,
-                        onTransactionClick = { tx ->
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar("Selected ${tx.merchantName}")
-                            }
-                        },
-                        onQuickTagRuleClick = { tx ->
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar("Quick tag rule for ${tx.merchantName}")
-                            }
-                        }
+                        onTransactionClick = detailViewModel::openDetail,
+                        onQuickTagRuleClick = detailViewModel::openQuickTagRule
                     )
                 }
                 composable(Routes.RULES) {
@@ -235,6 +241,31 @@ fun RupeeTrackApp(appContainer: AppContainer) {
                         subtitle = "Read-only IMAP sync controls and deterministic rules."
                     )
                 }
+            }
+
+            detailState?.let { state ->
+                TransactionDetailSheet(
+                    state = state,
+                    onDismiss = detailViewModel::dismissDetail,
+                    onCategorySelected = detailViewModel::onCategorySelected,
+                    onAmountInputChanged = detailViewModel::onAmountInputChanged,
+                    onResetAmountToOriginal = detailViewModel::resetAmountToOriginal,
+                    onExcludeToggled = detailViewModel::onExcludeToggled,
+                    onNoteChanged = detailViewModel::onNoteChanged,
+                    onAppendHash = detailViewModel::appendHashPrefix,
+                    onCreateRuleClick = detailViewModel::openQuickTagRuleFromDetail,
+                    onSave = detailViewModel::saveDetail
+                )
+            }
+
+            quickTagState?.let { state ->
+                QuickTagRuleSheet(
+                    state = state,
+                    onDismiss = detailViewModel::dismissQuickTagRule,
+                    onKeywordChanged = detailViewModel::onQuickTagKeywordChanged,
+                    onCategorySelected = detailViewModel::onQuickTagCategorySelected,
+                    onSave = detailViewModel::saveQuickTagRule
+                )
             }
         }
     }
