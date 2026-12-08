@@ -1,18 +1,10 @@
 package com.rupeetrack.app.ui.navigation
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,9 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -42,6 +32,8 @@ import com.rupeetrack.app.ui.screens.home.HomeScreen
 import com.rupeetrack.app.ui.screens.home.HomeViewModel
 import com.rupeetrack.app.ui.screens.login.ImapLoginScreen
 import com.rupeetrack.app.ui.screens.login.ImapLoginViewModel
+import com.rupeetrack.app.ui.screens.rules.RulesScreen
+import com.rupeetrack.app.ui.screens.rules.RulesViewModel
 import com.rupeetrack.app.ui.screens.trends.TrendsScreen
 import com.rupeetrack.app.ui.screens.trends.TrendsViewModel
 import com.rupeetrack.app.ui.theme.RupeeTrackTheme
@@ -236,9 +228,21 @@ fun RupeeTrackApp(appContainer: AppContainer) {
                     )
                 }
                 composable(Routes.RULES) {
-                    ShellPlaceholderScreen(
-                        title = "Merchant Rules",
-                        subtitle = "Read-only IMAP sync controls and deterministic rules."
+                    val rulesViewModel: RulesViewModel = viewModel(
+                        factory = RulesViewModel.factory(appContainer)
+                    )
+                    RulesScreen(
+                        viewModel = rulesViewModel,
+                        onNavigateToLogin = {
+                            navController.navigate(Routes.IMAP_LOGIN) {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        },
+                        onShowMessage = { message ->
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar(message)
+                            }
+                        }
                     )
                 }
             }
@@ -265,46 +269,6 @@ fun RupeeTrackApp(appContainer: AppContainer) {
                     onKeywordChanged = detailViewModel::onQuickTagKeywordChanged,
                     onCategorySelected = detailViewModel::onQuickTagCategorySelected,
                     onSave = detailViewModel::saveQuickTagRule
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShellPlaceholderScreen(
-    title: String,
-    subtitle: String
-) {
-    val colors = RupeeTrackTheme.colors
-    val shapes = RupeeTrackTheme.shapes
-    val typography = RupeeTrackTheme.typography
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
-            shape = RoundedCornerShape(shapes.cardLarge),
-            color = colors.surfaceCard,
-            border = BorderStroke(shapes.cardBorderWidth, colors.border),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = title,
-                    style = typography.headlineMedium,
-                    color = colors.onSurfaceCard
-                )
-                Text(
-                    text = subtitle,
-                    style = typography.bodyMedium,
-                    color = colors.onSurfaceMuted
                 )
             }
         }

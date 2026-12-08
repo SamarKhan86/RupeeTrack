@@ -399,14 +399,14 @@ Source spec: `SPEC.md`
 **Description:** Build Screen 5 (`RulesScreen` + `RulesViewModel`) with the IMAP Read-Only Sync Card (status badge `Connected` / `Demo Mode`, last parsed alert timestamp, sender address, alerts parsed this month, `Sync Email Alerts Now`, `Disconnect / Reconfigure IMAP` dialog with keep-data vs wipe-data choice) and Deterministic Merchant Rules section (`<N> Active` badge, `+ New Rule`, rule cards with match count & Active/Paused toggle, and New/Edit/Delete Rule sheet).
 
 **Acceptance criteria:**
-- [ ] Creating, editing, or toggling a rule ON retroactively updates non-manual transactions via `RuleRepository` and refreshes `"Matched N alerts this month"`.
-- [ ] `Sync Email Alerts Now` runs manual IMAP sync (or shows clear prompt in Demo Mode) and updates last-sync/alert timestamps.
-- [ ] `Disconnect / Reconfigure IMAP` clears Keystore credentials, optionally wipes local DB or keeps local data, and navigates back to `ImapLogin`.
+- [x] Creating, editing, or toggling a rule ON retroactively updates non-manual transactions via `RuleRepository` and refreshes `"Matched N alerts this month"`.
+- [x] `Sync Email Alerts Now` runs manual IMAP sync (or shows clear prompt in Demo Mode) and updates last-sync/alert timestamps.
+- [x] `Disconnect / Reconfigure IMAP` clears Keystore credentials, optionally wipes local DB or keeps local data, and navigates back to `ImapLogin`.
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.ui.RulesViewModelTest"`
-- [ ] Build succeeds: `.\gradlew.bat assembleDebug`
-- [ ] Manual check: Verify full flow across all 5 screens in Kawaii Dark and Cream Studio.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.ui.RulesViewModelTest"`
+- [x] Build succeeds: `.\gradlew.bat assembleDebug`
+- [x] Manual check: Verify full flow across all 5 screens in Kawaii Dark and Cream Studio.
 
 **Dependencies:** Task 5, Task 6, Task 7, Task 9, Task 10
 
@@ -421,7 +421,7 @@ Source spec: `SPEC.md`
 ---
 
 ## Checkpoint: Complete (After Tasks 14–15)
-- [ ] All unit tests pass: `.\gradlew.bat testDebugUnitTest`
-- [ ] Debug APK builds cleanly: `.\gradlew.bat assembleDebug`
-- [ ] All 6 verification & acceptance criteria in `SPEC.md` Section 9 are satisfied
-- [ ] Ready for final review
+- [x] All unit tests pass: `.\gradlew.bat testDebugUnitTest`
+- [x] Debug APK builds cleanly: `.\gradlew.bat assembleDebug`
+- [x] All 6 verification & acceptance criteria in `SPEC.md` Section 9 are satisfied
+- [x] Ready for final review
