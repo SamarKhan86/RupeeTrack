@@ -571,8 +571,10 @@ class SyncCoordinatorTest {
             rows.value = rows.value.map { if (it.id == transaction.id) transaction else it }
         }
 
-        override suspend fun updateCategory(id: Long, category: Category) {
-            rows.value = rows.value.map { if (it.id == id) it.copy(category = category) else it }
+        override suspend fun updateCategory(id: Long, category: Category, customCategoryName: String?) {
+            rows.value = rows.value.map {
+                if (it.id == id) it.copy(category = category, customCategoryName = customCategoryName) else it
+            }
         }
 
         override suspend fun deleteAll() {

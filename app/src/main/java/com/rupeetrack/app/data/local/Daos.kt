@@ -71,8 +71,8 @@ interface TransactionDao {
     @Update
     suspend fun update(transaction: TransactionEntity)
 
-    @Query("UPDATE transactions SET category = :category WHERE id = :id")
-    suspend fun updateCategory(id: Long, category: Category)
+    @Query("UPDATE transactions SET category = :category, customCategoryName = :customCategoryName WHERE id = :id")
+    suspend fun updateCategory(id: Long, category: Category, customCategoryName: String?)
 
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()

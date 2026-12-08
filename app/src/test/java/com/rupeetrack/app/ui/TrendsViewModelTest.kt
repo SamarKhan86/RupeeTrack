@@ -217,7 +217,7 @@ class TrendsViewModelTest {
         ): TransactionEntity? = null
         override suspend fun insertIgnore(transaction: TransactionEntity): Long = -1L
         override suspend fun update(transaction: TransactionEntity) {}
-        override suspend fun updateCategory(id: Long, category: Category) {}
+        override suspend fun updateCategory(id: Long, category: Category, customCategoryName: String?) {}
         override suspend fun deleteAll() {
             flow.value = emptyList()
         }

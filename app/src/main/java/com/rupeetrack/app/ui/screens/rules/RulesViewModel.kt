@@ -37,6 +37,7 @@ data class RuleEditorUiState(
     val editingRule: MerchantRuleEntity? = null,
     val keywordsInput: String = "",
     val selectedCategory: Category = Category.FOOD,
+    val customCategoryInput: String = "",
     val errorMessage: String? = null,
     val isSaving: Boolean = false
 )
@@ -159,6 +160,7 @@ class RulesViewModel(
                     editingRule = null,
                     keywordsInput = "",
                     selectedCategory = Category.FOOD,
+                    customCategoryInput = "",
                     errorMessage = null,
                     isSaving = false
                 )
@@ -172,7 +174,8 @@ class RulesViewModel(
                 ruleEditor = RuleEditorUiState(
                     editingRule = rule,
                     keywordsInput = rule.keywordsCsv,
-                    selectedCategory = rule.targetCategory
+                    selectedCategory = rule.targetCategory,
+                    customCategoryInput = rule.customCategoryName.orEmpty()
                 )
             )
         }
@@ -192,7 +195,20 @@ class RulesViewModel(
 
     fun onRuleCategorySelected(category: Category) {
         localState.update { state ->
-            state.copy(ruleEditor = state.ruleEditor?.copy(selectedCategory = category))
+            state.copy(
+                ruleEditor = state.ruleEditor?.copy(
+                    selectedCategory = category,
+                    customCategoryInput = if (category == Category.OTHERS) state.ruleEditor.customCategoryInput else ""
+                )
+            )
+        }
+    }
+
+    fun onRuleCustomCategoryChanged(customName: String) {
+        localState.update { state ->
+            state.copy(
+                ruleEditor = state.ruleEditor?.copy(customCategoryInput = customName)
+            )
         }
     }
 
@@ -217,10 +233,15 @@ class RulesViewModel(
         viewModelScope.launch {
             val editingRule = editor.editingRule
             val stillExists = editingRule != null && uiState.value.rules.any { it.rule.id == editingRule.id }
+            val normalizedCustom = Category.normalizeCustomName(
+                editor.selectedCategory,
+                editor.customCategoryInput
+            )
             if (editingRule == null || !stillExists) {
                 ruleRepository.createRule(
                     keywordsCsv = keywords,
                     targetCategory = editor.selectedCategory,
+                    customCategoryName = normalizedCustom,
                     createdAtEpochMs = clock()
                 )
                 localState.update {
@@ -233,7 +254,8 @@ class RulesViewModel(
                 ruleRepository.updateRule(
                     editingRule.copy(
                         keywordsCsv = keywords,
-                        targetCategory = editor.selectedCategory
+                        targetCategory = editor.selectedCategory,
+                        customCategoryName = normalizedCustom
                     )
                 )
                 localState.update {

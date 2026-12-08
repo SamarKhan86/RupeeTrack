@@ -201,8 +201,9 @@ class HomeViewModel(
         }
 
         val allSlices = currentSpendTxs
-            .groupBy { it.category }
-            .map { (category, list) ->
+            .groupBy { it.category to it.category.displayLabel(it.customCategoryName) }
+            .map { (key, list) ->
+                val (category, label) = key
                 val amount = list.sumOf { it.effectiveAmountPaise }
                 val share = if (currentSpentPaise > 0L) {
                     ((amount.toDouble() / currentSpentPaise.toDouble()) * 100.0).roundToInt()
@@ -212,7 +213,8 @@ class HomeViewModel(
                 CategorySpendSlice(
                     category = category,
                     amountPaise = amount,
-                    sharePercent = share
+                    sharePercent = share,
+                    label = label
                 )
             }
             .sortedByDescending { it.amountPaise }

@@ -208,16 +208,20 @@ class SyncCoordinator(
             return false
         }
 
-        val resolvedCategory = ruleEngine.resolveCategory(
+        val resolved = ruleEngine.resolveCategoryWithCustom(
             merchantName = parsed.merchantName,
             vpa = parsed.vpa,
             direction = parsed.direction,
             currentCategory = parsed.category,
+            currentCustomCategoryName = null,
             isCategoryManuallySet = false,
             rules = activeRules
         )
 
-        val entity = TransactionEntity.fromParsed(parsed).copy(category = resolvedCategory)
+        val entity = TransactionEntity.fromParsed(parsed).copy(
+            category = resolved.category,
+            customCategoryName = resolved.customCategoryName
+        )
         val rowId = transactionDao.insertIgnore(entity)
         return rowId != -1L
     }

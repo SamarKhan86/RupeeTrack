@@ -268,7 +268,7 @@ private fun BreakdownCategoryRow(slice: CategorySpendSlice) {
                     .background(catColors.accent)
             )
             Text(
-                text = slice.category.displayName,
+                text = slice.label,
                 style = typography.bodySmall,
                 color = colors.onSurfaceCard,
                 maxLines = 1,
@@ -404,7 +404,7 @@ private fun TrendsStatRow(uiState: TrendsUiState) {
                     color = colors.onWarningContainer
                 )
                 Text(
-                    text = uiState.topSpendSlice?.category?.displayName ?: "—",
+                    text = uiState.topSpendSlice?.label ?: "—",
                     style = typography.titleMedium,
                     color = colors.onWarningContainer,
                     maxLines = 1,

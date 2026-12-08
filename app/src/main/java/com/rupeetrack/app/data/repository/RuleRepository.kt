@@ -17,27 +17,34 @@ class RuleRepository(
     suspend fun createRule(
         keywordsCsv: String,
         targetCategory: Category,
+        customCategoryName: String? = null,
         createdAtEpochMs: Long = System.currentTimeMillis(),
         originatingTransactionId: Long? = null
     ): Long {
+        val normalizedCustom = Category.normalizeCustomName(targetCategory, customCategoryName)
         val id = ruleDao.upsert(
             MerchantRuleEntity(
                 keywordsCsv = keywordsCsv.trim(),
                 targetCategory = targetCategory,
+                customCategoryName = normalizedCustom,
                 isActive = true,
                 createdAtEpochMs = createdAtEpochMs
             )
         )
         applyRulesRetroactively(
             originatingTransactionId = originatingTransactionId,
-            originatingCategory = targetCategory
+            originatingCategory = targetCategory,
+            originatingCustomCategoryName = normalizedCustom
         )
         return id
     }
 
     suspend fun updateRule(rule: MerchantRuleEntity) {
-        ruleDao.update(rule)
-        if (rule.isActive) {
+        val normalized = rule.copy(
+            customCategoryName = Category.normalizeCustomName(rule.targetCategory, rule.customCategoryName)
+        )
+        ruleDao.update(normalized)
+        if (normalized.isActive) {
             applyRulesRetroactively()
         }
     }
@@ -56,7 +63,8 @@ class RuleRepository(
 
     suspend fun applyRulesRetroactively(
         originatingTransactionId: Long? = null,
-        originatingCategory: Category? = null
+        originatingCategory: Category? = null,
+        originatingCustomCategoryName: String? = null
     ): Int {
         val activeRules = ruleDao.getActive()
         val candidates = transactionDao.getNonManualDebits().toMutableList()
@@ -64,14 +72,19 @@ class RuleRepository(
             transactionDao.getById(originatingTransactionId)?.let { candidates.add(it) }
         }
 
-        val updates = ruleEngine.findRetroactiveUpdates(
+        val updates = ruleEngine.findRetroactiveCategoryUpdates(
             transactions = candidates,
             rules = activeRules,
             originatingTransactionId = originatingTransactionId,
-            originatingCategory = originatingCategory
+            originatingCategory = originatingCategory,
+            originatingCustomCategoryName = originatingCustomCategoryName
         )
-        for ((txId, category) in updates) {
-            transactionDao.updateCategory(txId, category)
+        for (update in updates) {
+            transactionDao.updateCategory(
+                id = update.transactionId,
+                category = update.category,
+                customCategoryName = update.customCategoryName
+            )
         }
         return updates.size
     }

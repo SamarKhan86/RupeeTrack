@@ -253,6 +253,7 @@ fun RupeeTrackApp(appContainer: AppContainer) {
                     state = state,
                     onDismiss = detailViewModel::dismissDetail,
                     onCategorySelected = detailViewModel::onCategorySelected,
+                    onCustomCategoryChanged = detailViewModel::onCustomCategoryChanged,
                     onAmountInputChanged = detailViewModel::onAmountInputChanged,
                     onResetAmountToOriginal = detailViewModel::resetAmountToOriginal,
                     onExcludeToggled = detailViewModel::onExcludeToggled,
@@ -269,6 +270,7 @@ fun RupeeTrackApp(appContainer: AppContainer) {
                     onDismiss = detailViewModel::dismissQuickTagRule,
                     onKeywordChanged = detailViewModel::onQuickTagKeywordChanged,
                     onCategorySelected = detailViewModel::onQuickTagCategorySelected,
+                    onCustomCategoryChanged = detailViewModel::onQuickTagCustomCategoryChanged,
                     onSave = detailViewModel::saveQuickTagRule
                 )
             }

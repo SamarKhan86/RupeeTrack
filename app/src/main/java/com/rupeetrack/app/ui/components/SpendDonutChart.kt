@@ -23,7 +23,8 @@ import com.rupeetrack.app.ui.theme.tabularNums
 data class CategorySpendSlice(
     val category: Category,
     val amountPaise: Long,
-    val sharePercent: Int
+    val sharePercent: Int,
+    val label: String = category.displayName
 )
 
 @Composable

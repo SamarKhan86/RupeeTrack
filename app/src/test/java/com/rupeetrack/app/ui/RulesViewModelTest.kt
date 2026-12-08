@@ -153,6 +153,31 @@ class RulesViewModelTest {
     }
 
     @Test
+    fun `creating OTHERS rule with custom category name tags matching transactions retroactively`() = runTest {
+        val gymTx = debitTx(1L, "CULT FIT GYM", Category.UNCATEGORIZED, epochMs(2026, 12, 4))
+        txDao.setTransactions(listOf(gymTx))
+
+        val vm = createViewModel()
+        advanceUntilIdle()
+
+        vm.openNewRuleEditor()
+        vm.onRuleKeywordsChanged("CULT FIT")
+        vm.onRuleCategorySelected(Category.OTHERS)
+        vm.onRuleCustomCategoryChanged("Gym")
+        vm.saveRule()
+        advanceUntilIdle()
+
+        val savedRule = vm.uiState.value.rules.single().rule
+        assertEquals(Category.OTHERS, savedRule.targetCategory)
+        assertEquals("Gym", savedRule.customCategoryName)
+        assertEquals("Gym", savedRule.targetCategory.displayLabel(savedRule.customCategoryName))
+
+        val updatedTx = txDao.getById(1L)!!
+        assertEquals(Category.OTHERS, updatedTx.category)
+        assertEquals("Gym", updatedTx.customCategoryName)
+    }
+
+    @Test
     fun `syncNow runs manual sync when connected and shows demo prompt when disconnected`() = runTest {
         var syncCalls = 0
         val demoVm = createViewModel(syncAction = { syncCalls++; 3 })
@@ -288,8 +313,10 @@ class RulesViewModelTest {
         override suspend fun update(transaction: TransactionEntity) {
             flow.value = flow.value.map { if (it.id == transaction.id) transaction else it }
         }
-        override suspend fun updateCategory(id: Long, category: Category) {
-            flow.value = flow.value.map { if (it.id == id) it.copy(category = category) else it }
+        override suspend fun updateCategory(id: Long, category: Category, customCategoryName: String?) {
+            flow.value = flow.value.map {
+                if (it.id == id) it.copy(category = category, customCategoryName = customCategoryName) else it
+            }
         }
         override suspend fun deleteAll() {
             flow.value = emptyList()

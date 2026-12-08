@@ -109,6 +109,7 @@ fun RulesScreen(
             onDismiss = viewModel::dismissRuleEditor,
             onKeywordsChanged = viewModel::onRuleKeywordsChanged,
             onCategorySelected = viewModel::onRuleCategorySelected,
+            onCustomCategoryChanged = viewModel::onRuleCustomCategoryChanged,
             onSave = viewModel::saveRule,
             onDelete = viewModel::deleteEditingRule
         )
@@ -436,7 +437,7 @@ private fun MerchantRuleCard(
                             color = catColors.container
                         ) {
                             Text(
-                                text = item.rule.targetCategory.displayName,
+                                text = item.rule.targetCategory.displayLabel(item.rule.customCategoryName),
                                 style = typography.labelSmall,
                                 color = catColors.onContainer,
                                 maxLines = 1,

@@ -259,7 +259,7 @@ private fun TopCategoryRow(slice: CategorySpendSlice) {
                     .background(catColors.accent)
             )
             Text(
-                text = slice.category.displayName,
+                text = slice.label,
                 style = typography.bodySmall,
                 color = colors.onSurfaceCard,
                 maxLines = 1,
@@ -520,7 +520,7 @@ private fun RecentTransactionRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${transaction.category.displayName} • ${paymentMethodLabel(transaction.paymentMethod, transaction.direction)} • ${formatTimeIst(transaction.timestampEpochMs)}",
+                    text = "${transaction.category.displayLabel(transaction.customCategoryName)} • ${paymentMethodLabel(transaction.paymentMethod, transaction.direction)} • ${formatTimeIst(transaction.timestampEpochMs)}",
                     style = typography.bodySmall,
                     color = colors.onSurfaceMuted,
                     maxLines = 1,

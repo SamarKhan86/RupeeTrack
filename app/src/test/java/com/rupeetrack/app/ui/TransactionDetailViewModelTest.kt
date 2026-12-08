@@ -155,6 +155,38 @@ class TransactionDetailViewModelTest {
         assertEquals(Category.ENTERTAINMENT, txDao.getById(3L)!!.category)
     }
 
+    @Test
+    fun `selecting OTHERS with custom category name persists on transaction detail and quick tag rule`() = runTest {
+        val tx = debitTx(1L, "HOSTEL MESS", 15_000L, Category.UNCATEGORIZED)
+        txDao.setTransactions(listOf(tx))
+
+        val vm = TransactionDetailViewModel(txDao, ruleRepository)
+        vm.openDetail(tx)
+        vm.onCategorySelected(Category.OTHERS)
+        vm.onCustomCategoryChanged("Hostel")
+        vm.saveDetail()
+        advanceUntilIdle()
+
+        val saved = txDao.getById(1L)!!
+        assertEquals(Category.OTHERS, saved.category)
+        assertEquals("Hostel", saved.customCategoryName)
+        assertEquals("Hostel", saved.category.displayLabel(saved.customCategoryName))
+
+        // Quick Tag Rule with blank custom name -> defaults to "Others"
+        val tx2 = debitTx(2L, "MISC STORE", 5_000L, Category.UNCATEGORIZED)
+        txDao.setTransactions(listOf(saved, tx2))
+        vm.openQuickTagRule(tx2)
+        vm.onQuickTagCategorySelected(Category.OTHERS)
+        vm.onQuickTagCustomCategoryChanged("   ")
+        vm.saveQuickTagRule()
+        advanceUntilIdle()
+
+        val saved2 = txDao.getById(2L)!!
+        assertEquals(Category.OTHERS, saved2.category)
+        assertNull(saved2.customCategoryName)
+        assertEquals("Others", saved2.category.displayLabel(saved2.customCategoryName))
+    }
+
     private fun debitTx(
         id: Long,
         merchant: String,
@@ -207,8 +239,10 @@ class TransactionDetailViewModelTest {
         override suspend fun update(transaction: TransactionEntity) {
             flow.value = flow.value.map { if (it.id == transaction.id) transaction else it }
         }
-        override suspend fun updateCategory(id: Long, category: Category) {
-            flow.value = flow.value.map { if (it.id == id) it.copy(category = category) else it }
+        override suspend fun updateCategory(id: Long, category: Category, customCategoryName: String?) {
+            flow.value = flow.value.map {
+                if (it.id == id) it.copy(category = category, customCategoryName = customCategoryName) else it
+            }
         }
         override suspend fun deleteAll() {
             flow.value = emptyList()

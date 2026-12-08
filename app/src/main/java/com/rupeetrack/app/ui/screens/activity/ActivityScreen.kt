@@ -585,7 +585,7 @@ private fun ActivityTransactionRow(
                         color = catColors.container
                     ) {
                         Text(
-                            text = transaction.category.displayName,
+                            text = transaction.category.displayLabel(transaction.customCategoryName),
                             style = typography.labelSmall,
                             color = catColors.onContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)

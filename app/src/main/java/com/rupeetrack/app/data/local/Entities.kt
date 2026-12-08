@@ -34,6 +34,7 @@ data class TransactionEntity(
     val effectiveAmountPaise: Long = originalAmountPaise,
     val isAmountEdited: Boolean = false,
     val category: Category = Category.UNCATEGORIZED,
+    val customCategoryName: String? = null,
     val isCategoryManuallySet: Boolean = false,
     val isExcludedFromSpend: Boolean = false,
     val note: String? = null,
@@ -65,6 +66,7 @@ data class MerchantRuleEntity(
     val id: Long = 0L,
     val keywordsCsv: String,
     val targetCategory: Category,
+    val customCategoryName: String? = null,
     val isActive: Boolean = true,
     val createdAtEpochMs: Long
 )

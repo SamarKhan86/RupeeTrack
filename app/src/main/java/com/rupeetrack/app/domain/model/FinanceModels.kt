@@ -29,7 +29,23 @@ enum class Category(
     TRANSFERS("Transfers"),
     OTHERS("Others"),
     UNCATEGORIZED("Uncategorized"),
-    INCOME("Income", isCreditOnly = true)
+    INCOME("Income", isCreditOnly = true);
+
+    fun displayLabel(customCategoryName: String?): String =
+        if (this == OTHERS) {
+            customCategoryName?.trim()?.takeIf { it.isNotEmpty() } ?: displayName
+        } else {
+            displayName
+        }
+
+    companion object {
+        fun normalizeCustomName(category: Category, rawName: String?): String? =
+            if (category == OTHERS) {
+                rawName?.trim()?.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+    }
 }
 
 enum class SnapshotSource {

@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 data class TransactionDetailUiState(
     val transaction: TransactionEntity,
     val selectedCategory: Category,
+    val customCategoryInput: String = "",
     val amountInput: String,
     val amountError: String? = null,
     val isExcludedFromSpend: Boolean,
@@ -30,6 +31,7 @@ data class QuickTagRuleUiState(
     val transaction: TransactionEntity,
     val keywordInput: String,
     val selectedCategory: Category,
+    val customCategoryInput: String = "",
     val errorMessage: String? = null,
     val isSaving: Boolean = false
 )
@@ -53,6 +55,7 @@ class TransactionDetailViewModel(
         _detailState.value = TransactionDetailUiState(
             transaction = transaction,
             selectedCategory = transaction.category,
+            customCategoryInput = transaction.customCategoryName.orEmpty(),
             amountInput = TagExtractor.formatPaiseForInput(transaction.effectiveAmountPaise),
             isExcludedFromSpend = transaction.isExcludedFromSpend,
             noteInput = note,
@@ -65,7 +68,16 @@ class TransactionDetailViewModel(
     }
 
     fun onCategorySelected(category: Category) {
-        _detailState.update { it?.copy(selectedCategory = category) }
+        _detailState.update { current ->
+            current?.copy(
+                selectedCategory = category,
+                customCategoryInput = if (category == Category.OTHERS) current.customCategoryInput else ""
+            )
+        }
+    }
+
+    fun onCustomCategoryChanged(customName: String) {
+        _detailState.update { it?.copy(customCategoryInput = customName) }
     }
 
     fun onAmountInputChanged(input: String) {
@@ -119,7 +131,11 @@ class TransactionDetailViewModel(
 
         val tx = current.transaction
         val isAmountEdited = parsedPaise != tx.originalAmountPaise
-        val categoryChanged = current.selectedCategory != tx.category
+        val normalizedCustom = Category.normalizeCustomName(
+            current.selectedCategory,
+            current.customCategoryInput
+        )
+        val categoryChanged = current.selectedCategory != tx.category || normalizedCustom != tx.customCategoryName
         val isCategoryManual = tx.isCategoryManuallySet || categoryChanged
         val cleanNote = current.noteInput.trim().ifEmpty { null }
         val tagsCsv = TagExtractor.extractTagsCsv(cleanNote)
@@ -131,6 +147,7 @@ class TransactionDetailViewModel(
                     effectiveAmountPaise = parsedPaise,
                     isAmountEdited = isAmountEdited,
                     category = current.selectedCategory,
+                    customCategoryName = normalizedCustom,
                     isCategoryManuallySet = isCategoryManual,
                     isExcludedFromSpend = current.isExcludedFromSpend,
                     note = cleanNote,
@@ -157,7 +174,8 @@ class TransactionDetailViewModel(
         _quickTagState.value = QuickTagRuleUiState(
             transaction = transaction,
             keywordInput = transaction.merchantName.trim(),
-            selectedCategory = defaultCategory
+            selectedCategory = defaultCategory,
+            customCategoryInput = if (defaultCategory == Category.OTHERS) transaction.customCategoryName.orEmpty() else ""
         )
     }
 
@@ -170,7 +188,16 @@ class TransactionDetailViewModel(
     }
 
     fun onQuickTagCategorySelected(category: Category) {
-        _quickTagState.update { it?.copy(selectedCategory = category) }
+        _quickTagState.update { current ->
+            current?.copy(
+                selectedCategory = category,
+                customCategoryInput = if (category == Category.OTHERS) current.customCategoryInput else ""
+            )
+        }
+    }
+
+    fun onQuickTagCustomCategoryChanged(customName: String) {
+        _quickTagState.update { it?.copy(customCategoryInput = customName) }
     }
 
     fun saveQuickTagRule() {
@@ -183,15 +210,20 @@ class TransactionDetailViewModel(
             return
         }
 
+        val normalizedCustom = Category.normalizeCustomName(
+            current.selectedCategory,
+            current.customCategoryInput
+        )
         _quickTagState.update { it?.copy(isSaving = true, errorMessage = null) }
         viewModelScope.launch {
             ruleRepository.createRule(
                 keywordsCsv = keywords,
                 targetCategory = current.selectedCategory,
+                customCategoryName = normalizedCustom,
                 originatingTransactionId = current.transaction.id
             )
             _quickTagState.value = null
-            _feedbackMessage.value = "Rule saved & applied to ${current.selectedCategory.displayName}"
+            _feedbackMessage.value = "Rule saved & applied to ${current.selectedCategory.displayLabel(normalizedCustom)}"
         }
     }
 

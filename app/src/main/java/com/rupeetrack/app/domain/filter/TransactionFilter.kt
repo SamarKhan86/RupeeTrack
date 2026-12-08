@@ -143,6 +143,7 @@ object TransactionFilter {
         if (tx.vpa?.lowercase(Locale.ROOT)?.contains(normalizedQuery) == true) return true
         if (tx.referenceNo?.lowercase(Locale.ROOT)?.contains(normalizedQuery) == true) return true
         if (tx.note?.lowercase(Locale.ROOT)?.contains(normalizedQuery) == true) return true
+        if (tx.customCategoryName?.lowercase(Locale.ROOT)?.contains(normalizedQuery) == true) return true
 
         val tags = parseTags(tx.tagsCsv)
         if (tagQuery.isNotEmpty() && tags.any { it.contains(tagQuery) }) return true

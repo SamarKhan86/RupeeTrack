@@ -208,6 +208,41 @@ class MerchantRuleEngineTest {
         assertEquals(Category.GAMES, txDao.getById(3L)?.category)
     }
 
+    @Test
+    fun `customCategoryName on OTHERS rule applies retroactively and falls back to Others when blank`() = runTest {
+        val ruleDao = FakeMerchantRuleDao()
+        val txDao = FakeTransactionDao(
+            listOf(
+                tx(id = 1L, merchantName = "GOLDS GYM", category = Category.UNCATEGORIZED),
+                tx(id = 2L, merchantName = "LOCAL KIRANA", category = Category.UNCATEGORIZED)
+            )
+        )
+        val repo = RuleRepository(ruleDao, txDao, engine)
+
+        repo.createRule(
+            keywordsCsv = "GOLDS GYM",
+            targetCategory = Category.OTHERS,
+            customCategoryName = "  Gym  ",
+            createdAtEpochMs = 1_000L
+        )
+        repo.createRule(
+            keywordsCsv = "LOCAL KIRANA",
+            targetCategory = Category.OTHERS,
+            customCategoryName = "   ",
+            createdAtEpochMs = 2_000L
+        )
+
+        val gymTx = txDao.getById(1L)!!
+        assertEquals(Category.OTHERS, gymTx.category)
+        assertEquals("Gym", gymTx.customCategoryName)
+        assertEquals("Gym", gymTx.category.displayLabel(gymTx.customCategoryName))
+
+        val blankCustomTx = txDao.getById(2L)!!
+        assertEquals(Category.OTHERS, blankCustomTx.category)
+        assertEquals(null, blankCustomTx.customCategoryName)
+        assertEquals("Others", blankCustomTx.category.displayLabel(blankCustomTx.customCategoryName))
+    }
+
     private class FakeMerchantRuleDao : MerchantRuleDao {
         private var nextId = 1L
         private val items = mutableListOf<MerchantRuleEntity>()
@@ -311,10 +346,10 @@ class MerchantRuleEngineTest {
             }
         }
 
-        override suspend fun updateCategory(id: Long, category: Category) {
+        override suspend fun updateCategory(id: Long, category: Category, customCategoryName: String?) {
             val idx = items.indexOfFirst { it.id == id }
             if (idx >= 0) {
-                items[idx] = items[idx].copy(category = category)
+                items[idx] = items[idx].copy(category = category, customCategoryName = customCategoryName)
                 emit()
             }
         }

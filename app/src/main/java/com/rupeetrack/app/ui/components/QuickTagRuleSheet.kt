@@ -35,6 +35,7 @@ fun QuickTagRuleSheet(
     onDismiss: () -> Unit,
     onKeywordChanged: (String) -> Unit,
     onCategorySelected: (Category) -> Unit,
+    onCustomCategoryChanged: (String) -> Unit,
     onSave: () -> Unit
 ) {
     val colors = RupeeTrackTheme.colors
@@ -114,6 +115,24 @@ fun QuickTagRuleSheet(
                         )
                     }
                 }
+            }
+
+            if (state.selectedCategory == Category.OTHERS) {
+                OutlinedTextField(
+                    value = state.customCategoryInput,
+                    onValueChange = onCustomCategoryChanged,
+                    label = { Text("Custom Category Name") },
+                    placeholder = { Text("Custom category (e.g. Gym, Hostel)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(shapes.input),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = colors.primary,
+                        unfocusedBorderColor = colors.border,
+                        focusedTextColor = colors.onSurfaceCard,
+                        unfocusedTextColor = colors.onSurfaceCard
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             Row(
