@@ -121,14 +121,14 @@ Source spec: `SPEC.md`
 **Description:** Implement `MerchantRuleEngine` for case-insensitive comma-separated keyword matching against `"${tx.merchantName} ${tx.vpa ?: ""}"` in deterministic `createdAtEpochMs ASC` order, respecting `isCategoryManuallySet == true`, plus repository/use-case support for retroactive application whenever a rule is created, edited, or re-enabled.
 
 **Acceptance criteria:**
-- [ ] Splits `keywordsCsv` by `,`, trims whitespace, ignores empty tokens, and evaluates active rules in `createdAtEpochMs ASC` order (first match wins).
-- [ ] Never overwrites transactions where `isCategoryManuallySet == true` or `direction == CREDIT` (`Income`).
-- [ ] Creating, editing, or re-enabling a rule retroactively updates all matching non-manual transactions (and updates the originating transaction when created via `+ Tag Rule`).
+- [x] Splits `keywordsCsv` by `,`, trims whitespace, ignores empty tokens, and evaluates active rules in `createdAtEpochMs ASC` order (first match wins).
+- [x] Never overwrites transactions where `isCategoryManuallySet == true` or `direction == CREDIT` (`Income`).
+- [x] Creating, editing, or re-enabling a rule retroactively updates all matching non-manual transactions (and updates the originating transaction when created via `+ Tag Rule`).
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.domain.MerchantRuleEngineTest"`
-- [ ] Build succeeds: `.\gradlew.bat compileDebugKotlin`
-- [ ] Manual check: Verify paused rules (`isActive = false`) are skipped.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.domain.MerchantRuleEngineTest"`
+- [x] Build succeeds: `.\gradlew.bat compileDebugKotlin`
+- [x] Manual check: Verify paused rules (`isActive = false`) are skipped.
 
 **Dependencies:** Task 2, Task 3
 
