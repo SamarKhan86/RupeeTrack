@@ -1,5 +1,6 @@
 package com.rupeetrack.app.ui.screens.activity
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,6 +58,7 @@ import com.rupeetrack.app.ui.components.formatTimeIst
 import com.rupeetrack.app.ui.components.merchantInitials
 import com.rupeetrack.app.ui.components.paymentMethodLabel
 import com.rupeetrack.app.ui.theme.CurrencyFormatter
+import com.rupeetrack.app.ui.theme.RupeeTrackMotion
 import com.rupeetrack.app.ui.theme.RupeeTrackTheme
 import com.rupeetrack.app.ui.theme.tabularNums
 import java.time.YearMonth
@@ -135,7 +137,12 @@ fun ActivityScreen(
                 onSelectCategory = viewModel::selectCategory
             )
 
-            if (uiState.showSummaryBanner) {
+            AnimatedVisibility(
+                visible = uiState.showSummaryBanner,
+                enter = RupeeTrackMotion.expandFadeIn(expandMs = 180, fadeMs = 150),
+                exit = RupeeTrackMotion.shrinkFadeOut(shrinkMs = 140, fadeMs = 110),
+                label = "filtered_spend_summary_banner"
+            ) {
                 FilteredSpendSummaryBanner(
                     filteredSpendPaise = uiState.filteredSpendPaise,
                     matchCount = uiState.matchCount,

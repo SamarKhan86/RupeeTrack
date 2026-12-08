@@ -1,5 +1,6 @@
 package com.rupeetrack.app.ui.screens.rules
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,6 +52,7 @@ import com.rupeetrack.app.data.local.MerchantRuleEntity
 import com.rupeetrack.app.ui.components.RuleEditorSheet
 import com.rupeetrack.app.ui.components.categoryColors
 import com.rupeetrack.app.ui.components.formatDateTimeIst
+import com.rupeetrack.app.ui.theme.RupeeTrackMotion
 import com.rupeetrack.app.ui.theme.RupeeTrackTheme
 import com.rupeetrack.app.ui.theme.tabularNums
 
@@ -212,18 +214,26 @@ private fun ImapSyncCard(
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (uiState.isSyncing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = colors.onPrimary
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.Sync,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
+                AnimatedContent(
+                    targetState = uiState.isSyncing,
+                    transitionSpec = { RupeeTrackMotion.iconSwapTransform() },
+                    contentAlignment = Alignment.Center,
+                    label = "rules_sync_indicator",
+                    modifier = Modifier.size(18.dp)
+                ) { syncing ->
+                    if (syncing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = colors.onPrimary
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.Sync,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Sync Email Alerts Now")

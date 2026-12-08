@@ -1,5 +1,8 @@
 package com.rupeetrack.app.ui.screens.trends
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +44,7 @@ import com.rupeetrack.app.ui.components.MonthlyBarChart
 import com.rupeetrack.app.ui.components.SpendDonutChart
 import com.rupeetrack.app.ui.components.categoryColors
 import com.rupeetrack.app.ui.theme.CurrencyFormatter
+import com.rupeetrack.app.ui.theme.RupeeTrackMotion
 import com.rupeetrack.app.ui.theme.RupeeTrackTheme
 import com.rupeetrack.app.ui.theme.tabularNums
 import java.time.YearMonth
@@ -154,7 +158,9 @@ private fun SelectedMonthBreakdownCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier
+                .animateContentSize(animationSpec = RupeeTrackMotion.CardResizeSpring)
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
@@ -322,9 +328,20 @@ private fun SelectedMonthBudgetCard(uiState: TrendsUiState) {
                 )
             }
 
+            val animatedProgress by animateFloatAsState(
+                targetValue = uiState.budgetProgress,
+                animationSpec = RupeeTrackMotion.ProgressSpring,
+                label = "budget_progress"
+            )
+            val animatedProgressColor by animateColorAsState(
+                targetValue = if (uiState.isOverBudget) colors.negative else colors.positive,
+                animationSpec = RupeeTrackMotion.colorTween(180),
+                label = "budget_progress_color"
+            )
+
             LinearProgressIndicator(
-                progress = { uiState.budgetProgress },
-                color = if (uiState.isOverBudget) colors.negative else colors.positive,
+                progress = { animatedProgress },
+                color = animatedProgressColor,
                 trackColor = colors.surfaceElevated,
                 strokeCap = StrokeCap.Round,
                 modifier = Modifier

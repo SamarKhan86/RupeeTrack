@@ -1,5 +1,6 @@
 package com.rupeetrack.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.rupeetrack.app.domain.model.Category
 import com.rupeetrack.app.domain.model.TransactionDirection
 import com.rupeetrack.app.ui.theme.CurrencyFormatter
+import com.rupeetrack.app.ui.theme.RupeeTrackMotion
 import com.rupeetrack.app.ui.theme.RupeeTrackTheme
 import com.rupeetrack.app.ui.theme.tabularNums
 
@@ -181,7 +187,12 @@ fun TransactionDetailSheet(
                         }
                     }
 
-                    if (state.selectedCategory == Category.OTHERS) {
+                    AnimatedVisibility(
+                        visible = state.selectedCategory == Category.OTHERS,
+                        enter = RupeeTrackMotion.expandFadeIn(expandMs = 180, fadeMs = 150),
+                        exit = RupeeTrackMotion.shrinkFadeOut(shrinkMs = 140, fadeMs = 110),
+                        label = "custom_category_field"
+                    ) {
                         OutlinedTextField(
                             value = state.customCategoryInput,
                             onValueChange = onCustomCategoryChanged,
@@ -326,12 +337,21 @@ fun TransactionDetailSheet(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                var lastExtractedTags by remember { mutableStateOf<List<String>>(emptyList()) }
                 if (state.extractedTags.isNotEmpty()) {
+                    lastExtractedTags = state.extractedTags
+                }
+                AnimatedVisibility(
+                    visible = state.extractedTags.isNotEmpty(),
+                    enter = RupeeTrackMotion.expandFadeIn(expandMs = 160, fadeMs = 140),
+                    exit = RupeeTrackMotion.shrinkFadeOut(shrinkMs = 120, fadeMs = 100),
+                    label = "extracted_tags_row"
+                ) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        state.extractedTags.forEach { tag ->
+                        lastExtractedTags.forEach { tag ->
                             Surface(
                                 shape = CircleShape,
                                 color = colors.infoContainer

@@ -1,5 +1,6 @@
 package com.rupeetrack.app.ui.screens.home
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,6 +67,7 @@ import com.rupeetrack.app.ui.components.formatTimeIst
 import com.rupeetrack.app.ui.components.merchantInitials
 import com.rupeetrack.app.ui.components.paymentMethodLabel
 import com.rupeetrack.app.ui.theme.CurrencyFormatter
+import com.rupeetrack.app.ui.theme.RupeeTrackMotion
 import com.rupeetrack.app.ui.theme.RupeeTrackTheme
 import com.rupeetrack.app.ui.theme.tabularNums
 import kotlin.math.abs
@@ -637,19 +639,27 @@ private fun CurrentBalanceCard(
                     border = BorderStroke(shapes.borderWidth, colors.border),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
-                    if (uiState.isRefreshingBalance) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
-                            color = colors.primary
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = null,
-                            tint = colors.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
+                    AnimatedContent(
+                        targetState = uiState.isRefreshingBalance,
+                        transitionSpec = { RupeeTrackMotion.iconSwapTransform() },
+                        contentAlignment = Alignment.Center,
+                        label = "refresh_balance_indicator",
+                        modifier = Modifier.size(16.dp)
+                    ) { refreshing ->
+                        if (refreshing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = colors.primary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(

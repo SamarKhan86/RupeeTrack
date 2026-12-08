@@ -1,5 +1,6 @@
 package com.rupeetrack.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.rupeetrack.app.R
 import com.rupeetrack.app.data.prefs.ThemeMode
 import com.rupeetrack.app.ui.navigation.Routes
+import com.rupeetrack.app.ui.theme.RupeeTrackMotion
 import com.rupeetrack.app.ui.theme.RupeeTrackTheme
 
 @Composable
@@ -165,19 +167,27 @@ fun RupeeTrackTopBar(
                             )
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            if (isSyncing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = colors.primary
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.Sync,
-                                    contentDescription = "Manual sync email alerts",
-                                    tint = syncIconTint,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                            AnimatedContent(
+                                targetState = isSyncing,
+                                transitionSpec = { RupeeTrackMotion.iconSwapTransform() },
+                                contentAlignment = Alignment.Center,
+                                label = "sync_indicator",
+                                modifier = Modifier.size(18.dp)
+                            ) { syncing ->
+                                if (syncing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = colors.primary
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Sync,
+                                        contentDescription = "Manual sync email alerts",
+                                        tint = syncIconTint,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }

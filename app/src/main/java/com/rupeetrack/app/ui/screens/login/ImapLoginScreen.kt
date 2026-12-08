@@ -1,5 +1,6 @@
 package com.rupeetrack.app.ui.screens.login
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +41,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rupeetrack.app.data.prefs.ImapProviderPreset
 import com.rupeetrack.app.data.prefs.ThemeMode
 import com.rupeetrack.app.ui.components.RupeeTrackTopBar
+import com.rupeetrack.app.ui.theme.RupeeTrackMotion
 import com.rupeetrack.app.ui.theme.RupeeTrackTheme
 import com.rupeetrack.app.ui.theme.tabularNums
 
@@ -389,20 +394,31 @@ fun ImapLoginScreen(
                         }
 
                         // Inline Test/Error Status Banner
-                        uiState.connectionStatus?.let { banner ->
-                            val bannerBg = if (banner.isError) colors.negativeContainer else colors.positiveContainer
-                            val bannerFg = if (banner.isError) colors.onNegativeContainer else colors.onPositiveContainer
-                            Surface(
-                                shape = RoundedCornerShape(shapes.input),
-                                color = bannerBg,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = banner.message,
-                                    style = typography.labelSmall,
-                                    color = bannerFg,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                                )
+                        var lastStatusBanner by remember { mutableStateOf<ConnectionStatusBanner?>(null) }
+                        if (uiState.connectionStatus != null) {
+                            lastStatusBanner = uiState.connectionStatus
+                        }
+                        AnimatedVisibility(
+                            visible = uiState.connectionStatus != null,
+                            enter = RupeeTrackMotion.expandFadeIn(expandMs = 200, fadeMs = 160),
+                            exit = RupeeTrackMotion.shrinkFadeOut(shrinkMs = 150, fadeMs = 120),
+                            label = "imap_connection_status"
+                        ) {
+                            lastStatusBanner?.let { banner ->
+                                val bannerBg = if (banner.isError) colors.negativeContainer else colors.positiveContainer
+                                val bannerFg = if (banner.isError) colors.onNegativeContainer else colors.onPositiveContainer
+                                Surface(
+                                    shape = RoundedCornerShape(shapes.input),
+                                    color = bannerBg,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = banner.message,
+                                        style = typography.labelSmall,
+                                        color = bannerFg,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                    )
+                                }
                             }
                         }
 

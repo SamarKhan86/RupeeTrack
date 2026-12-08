@@ -1,5 +1,6 @@
 package com.rupeetrack.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.rupeetrack.app.domain.model.Category
 import com.rupeetrack.app.ui.screens.rules.RuleEditorUiState
+import com.rupeetrack.app.ui.theme.RupeeTrackMotion
 import com.rupeetrack.app.ui.theme.RupeeTrackTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -142,7 +144,12 @@ fun RuleEditorSheet(
                 }
             }
 
-            if (state.selectedCategory == Category.OTHERS) {
+            AnimatedVisibility(
+                visible = state.selectedCategory == Category.OTHERS,
+                enter = RupeeTrackMotion.expandFadeIn(expandMs = 180, fadeMs = 150),
+                exit = RupeeTrackMotion.shrinkFadeOut(shrinkMs = 140, fadeMs = 110),
+                label = "custom_category_field"
+            ) {
                 OutlinedTextField(
                     value = state.customCategoryInput,
                     onValueChange = onCustomCategoryChanged,
