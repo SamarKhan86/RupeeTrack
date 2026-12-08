@@ -202,14 +202,14 @@ Source spec: `SPEC.md`
 **Description:** Implement `DemoDataSeeder` to populate a realistic 6-month Indian HDFC dataset (UPI debits, Debit Card debits including a temporary auth, NEFT/UPI deposits, Weekly Balance snapshots, default Merchant Rules, and sample `#tag` notes) when the user selects `Continue with Demo Data`, plus clean wipe/switch support when connecting real IMAP later.
 
 **Acceptance criteria:**
-- [ ] Seeds transactions spanning the current month and prior 5 months so Home, Trends (6-month bar chart), Activity, and Rules are immediately rich and interactive.
-- [ ] Includes uncategorized transactions (to exercise `+ Tag Rule`), credits, `#tag` notes, and a `BalanceSnapshot` reconciling cleanly with subsequent transactions.
-- [ ] Idempotent seeding (does not duplicate demo rows if invoked twice) and supports clean reset when switching to real IMAP.
+- [x] Seeds transactions spanning the current month and prior 5 months so Home, Trends (6-month bar chart), Activity, and Rules are immediately rich and interactive.
+- [x] Includes uncategorized transactions (to exercise `+ Tag Rule`), credits, `#tag` notes, and a `BalanceSnapshot` reconciling cleanly with subsequent transactions.
+- [x] Idempotent seeding (does not duplicate demo rows if invoked twice) and supports clean reset when switching to real IMAP.
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.data.DemoDataSeederTest"`
-- [ ] Build succeeds: `.\gradlew.bat compileDebugKotlin`
-- [ ] Manual check: Verify seeded dataset produces non-zero values for all 6 months.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.data.DemoDataSeederTest"`
+- [x] Build succeeds: `.\gradlew.bat compileDebugKotlin`
+- [x] Manual check: Verify seeded dataset produces non-zero values for all 6 months.
 
 **Dependencies:** Task 3, Task 4, Task 5, Task 6
 
@@ -222,8 +222,8 @@ Source spec: `SPEC.md`
 ---
 
 ## Checkpoint: After Tasks 6–8
-- [ ] All unit tests pass (`HdfcEmailParserTest`, `BalanceReconcilerTest`, `MerchantRuleEngineTest`, `SyncCoordinatorTest`, `DemoDataSeederTest`)
-- [ ] `.\gradlew.bat assembleDebug` succeeds
+- [x] All unit tests pass (`HdfcEmailParserTest`, `BalanceReconcilerTest`, `MerchantRuleEngineTest`, `SyncCoordinatorTest`, `DemoDataSeederTest`)
+- [x] `.\gradlew.bat assembleDebug` succeeds
 
 ---
 
