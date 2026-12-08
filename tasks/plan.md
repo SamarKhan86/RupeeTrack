@@ -18,49 +18,49 @@ RupeeTrack is a 100% on-device native Android personal finance tracker (Kotlin +
 ## Task List
 
 ### Phase 1: Foundation & HDFC Parser
-- [ ] Task 1: Gradle Android + Jetpack Compose Scaffold
-- [ ] Task 2: Domain Models & HDFC Email Parser (Templates A–E + 7 Fixture Unit Tests)
+- [x] Task 1: Gradle Android + Jetpack Compose Scaffold
+- [x] Task 2: Domain Models & HDFC Email Parser (Templates A–E + 7 Fixture Unit Tests)
 
 ### Checkpoint: After Tasks 1–2
-- [ ] Gradle wrapper builds and unit tests run cleanly
-- [ ] All 7 HDFC email fixtures pass unit tests
+- [x] Gradle wrapper builds and unit tests run cleanly
+- [x] All 7 HDFC email fixtures pass unit tests
 
 ### Phase 2: Local Persistence, Balance Engine, Rules & IMAP Sync
-- [ ] Task 3: Room Database Schema, Entities & DAOs
-- [ ] Task 4: Live Balance Calculator & Auto-Reconciliation Engine
-- [ ] Task 5: Deterministic Merchant Rule Engine & Retroactive Tagging
+- [x] Task 3: Room Database Schema, Entities & DAOs
+- [x] Task 4: Live Balance Calculator & Auto-Reconciliation Engine
+- [x] Task 5: Deterministic Merchant Rule Engine & Retroactive Tagging
 
 ### Checkpoint: After Tasks 3–5
-- [ ] Balance math, reconciliation drift, and retroactive rule application verified by unit tests
+- [x] Balance math, reconciliation drift, and retroactive rule application verified by unit tests
 
-- [ ] Task 6: Encrypted IMAP Credential Store & User Preferences
-- [ ] Task 7: Read-Only IMAPS Client & Idempotent Manual Sync Coordinator
-- [ ] Task 8: Local 6-Month Demo Dataset Seeder
+- [x] Task 6: Encrypted IMAP Credential Store & User Preferences
+- [x] Task 7: Read-Only IMAPS Client & Idempotent Manual Sync Coordinator
+- [x] Task 8: Local 6-Month Demo Dataset Seeder
 
 ### Checkpoint: After Tasks 6–8
-- [ ] Credential storage, idempotent sync/edit-protection, and demo seeding verified
+- [x] Credential storage, idempotent sync/edit-protection, and demo seeding verified
 
 ### Phase 3: Dual-Theme Design System & Entry Flow
-- [ ] Task 9: Dual-Theme Design System (Kawaii Dark & Cream Studio) & App Shell
-- [ ] Task 10: Screen 1 — IMAP Login & First-Time Setup
+- [x] Task 9: Dual-Theme Design System (Kawaii Dark & Cream Studio) & App Shell
+- [x] Task 10: Screen 1 — IMAP Login & First-Time Setup
 
 ### Checkpoint: After Tasks 9–10
-- [ ] APK builds and launches into Screen 1 with working theme toggle and Demo Data entry
+- [x] APK builds and launches into Screen 1 with working theme toggle and Demo Data entry
 
 ### Phase 4: Core Finance Screens & Final Verification
-- [ ] Task 11: Screen 2 — Home Dashboard & Edit Budget Cap Sheet
-- [ ] Task 12: Screen 3 — Trends & Interactive 6-Month Inspection
-- [ ] Task 13: Screen 4 — Activity List, Live Search, Filters & Spend Summary Banner
+- [x] Task 11: Screen 2 — Home Dashboard & Edit Budget Cap Sheet
+- [x] Task 12: Screen 3 — Trends & Interactive 6-Month Inspection
+- [x] Task 13: Screen 4 — Activity List, Live Search, Filters & Spend Summary Banner
 
 ### Checkpoint: After Tasks 11–13
-- [ ] Home, Trends month-inspection, and Activity search/filter flows verified
+- [x] Home, Trends month-inspection, and Activity search/filter flows verified
 
-- [ ] Task 14: Transaction Detail & Inline `+ Tag Rule` Bottom Sheets
-- [ ] Task 15: Screen 5 — Merchant Rules & IMAP Sync Management
+- [x] Task 14: Transaction Detail & Inline `+ Tag Rule` Bottom Sheets
+- [x] Task 15: Screen 5 — Merchant Rules & IMAP Sync Management
 
 ### Checkpoint: Complete (After Tasks 14–15)
-- [ ] All `SPEC.md` Section 9 acceptance criteria verified
-- [ ] `.\gradlew.bat testDebugUnitTest` and `.\gradlew.bat assembleDebug` pass cleanly
+- [x] All `SPEC.md` Section 9 acceptance criteria verified
+- [x] `.\gradlew.bat testDebugUnitTest` and `.\gradlew.bat assembleDebug` pass cleanly
 
 ## Risks and Mitigations
 
