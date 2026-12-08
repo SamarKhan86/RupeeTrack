@@ -1,7 +1,7 @@
 # RupeeTrack — Product & Technical Specification
 
-**Version:** 1.5  
-**Last Updated:** 2026-12-08  
+**Version:** 1.6  
+**Last Updated:** 2026-12-09  
 **Target Platform:** Native Android (Kotlin + Jetpack Compose, APK)  
 **Target User:** Single personal user tracking one HDFC Bank account  
 
@@ -46,12 +46,12 @@ On the **IMAP Login** screen, the user enters:
 - When syncing for the first time (no `lastSyncedUid` recorded):
   - Calculate `sinceDate = today - 6 calendar months` in IST (`Asia/Kolkata`, e.g., `2026-06-08` when run on `2026-12-08`).
   - Run a server-side IMAP `SEARCH` using only standard Jakarta Mail `SearchTerm` classes (`AndTerm`, `OrTerm`, `FromStringTerm`, `SentDateTerm`) combining `SentDate >= sinceDate` and `FROM` matching `alerts@hdfcbank.bank.in` OR `alerts@hdfcbank.net`.
-  - Session properties set `mail.imaps.ssl.checkserveridentity = "true"`, `mail.imaps.peek = "true"`, `mail.imaps.partialfetch = "false"`, and `mail.imaps.fetchsize = "1048576"` (1 MB) with `Folder.READ_ONLY`.
+  - Session properties set `mail.imaps.ssl.checkserveridentity = "true"`, `mail.imaps.peek = "true"`, `mail.imaps.partialfetch = "false"`, `mail.imaps.fetchsize = "1048576"` (1 MB), and explicit socket timeouts (`mail.imaps.connectiontimeout = "15000"`, `mail.imaps.timeout = "30000"`, `mail.imaps.writetimeout = "15000"`) with `Folder.READ_ONLY`.
   - **Newest-First Streaming & Non-Blocking Backfill:**
-    - Prefetch lightweight `FetchProfile` metadata (`FetchProfile.Item.ENVELOPE`, `UIDFolder.FetchProfileItem.UID`, and `"Message-ID"`) across matched messages in chunks of `200`, then sort strictly newest-first by `(sentDate ?: receivedDate)` descending (with UID descending as tie-breaker) so the current month always streams before older months.
-    - Download and parse message bodies in batches of `50`, inserting each batch into Room immediately so `Flow` observers (Home, Trends, Activity) update live.
+    - Immediately reverse the `folder.search(...)` result array (`orderCandidatesNewestFirst`) *before* any `FetchProfile` prefetching or body streaming, then process in batches of `50` from newest to oldest—prefetching lightweight `FetchProfile` metadata (`FetchProfile.Item.ENVELOPE`, `UIDFolder.FetchProfileItem.UID`, and `"Message-ID"`) per batch, sorting within the batch by `(sentDate ?: receivedDate)` descending (with UID descending as tie-breaker), and inserting each batch into Room immediately so the current month lands in the very first batch and `Flow` observers (Home, Trends, Activity) update live.
+    - Per-message body extraction and parsing are wrapped in `try/catch (Throwable)` (re-throwing `CancellationException` and connection/socket failures such as `FolderClosedException`, `StoreClosedException`, `SocketTimeoutException`, and `IOException`) so a single malformed MIME/HTML email is skipped without stalling the backfill.
     - On first-time login (`Connect & Sync Alerts`), save encrypted credentials and navigate to **Home** as soon as the first batch of `50` completes, while the remaining 6-month backfill continues in `AppContainer.appScope`.
-    - `SyncCoordinator.isSyncing: StateFlow<Boolean>` drives the top app bar sync spinner until all background batches finish. `SyncCoordinator` serializes concurrent manual sync calls with a `Mutex`, checks cooperative cancellation and credential presence between batches, and exposes `cancelActiveSync()` so disconnecting mid-backfill aborts cleanly.
+    - `SyncCoordinator.isSyncing: StateFlow<Boolean>` drives the top app bar sync spinner and is strictly reset to `false` in `finally` (including on timeouts/errors). `SyncCoordinator` serializes concurrent manual sync calls with a `Mutex`, checks cooperative cancellation and credential presence between batches, exposes `cancelActiveSync()` so disconnecting mid-backfill aborts cleanly, and surfaces mid-backfill failures via `lastSyncError: StateFlow<String?>` (shown as a retryable snackbar in `RupeeTrackApp`).
     - `lastSyncedUid` and `uidValidity` are persisted **only after** the full sync completes (and only while credentials remain configured) so an interrupted or cancelled backfill safely resumes via idempotent deduplication without persisting stale `SyncStateEntity`.
   - This ensures the 6-month **Trends** bar chart and current-month **Home** dashboard populate immediately on first launch.
 
@@ -398,7 +398,7 @@ Room database (`RupeeTrackDatabase`, `version = 2`) includes non-destructive `MI
 
 ### 8.3 Release Build, Signing & R8 Configuration
 - **Release Minification & Shrinking (`app/build.gradle.kts`):** `release` build (`versionCode = 1`, `versionName = "1.0"`) enables `isMinifyEnabled = true` and `isShrinkResources = true`.
-- **ProGuard / R8 Keep Rules (`app/proguard-rules.pro`):** Retains reflection, `ServiceLoader`, and protobuf-backed classes for Jakarta Mail / Eclipse Angus Mail (`org.eclipse.angus.**`, `jakarta.mail.**`, `jakarta.activation.**`), Room (`RoomDatabase`, `@Entity`, `com.rupeetrack.app.data.model.**` enums), and `EncryptedSharedPreferences` / Tink (`androidx.security.crypto.**`, `com.google.crypto.tink.**`). `packaging.resources.excludes` preserves `META-INF/javamail.*`, `META-INF/mailcap*`, and `META-INF/services/*`.
+- **ProGuard / R8 Keep Rules (`app/proguard-rules.pro`):** Retains reflection, `ServiceLoader`, and protobuf-backed classes for Jakarta Mail / Eclipse Angus Mail (`org.eclipse.angus.**`, `org.eclipse.angus.mail.handlers.**`, `jakarta.mail.**`, `jakarta.activation.**`, `com.sun.activation.**`, `jakarta.activation.CommandObject`), Room (`RoomDatabase`, `@Entity`, `com.rupeetrack.app.data.model.**` enums), and `EncryptedSharedPreferences` / Tink (`androidx.security.crypto.**`, `com.google.crypto.tink.**`). `packaging.resources.excludes` preserves `META-INF/javamail.*`, `META-INF/mailcap*`, and `META-INF/services/*`.
 - **Local Keystore Signing:** `signingConfigs.create("release")` reads from a gitignored `keystore.properties` in the project root (pointing to a gitignored local `rupeetrack-release.jks`), falling back cleanly to an unsigned release build if absent.
 
 ---
