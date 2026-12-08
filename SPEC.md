@@ -1,6 +1,6 @@
 # RupeeTrack — Product & Technical Specification
 
-**Version:** 1.6  
+**Version:** 1.7  
 **Last Updated:** 2026-12-09  
 **Target Platform:** Native Android (Kotlin + Jetpack Compose, APK)  
 **Target User:** Single personal user tracking one HDFC Bank account  
@@ -48,9 +48,9 @@ On the **IMAP Login** screen, the user enters:
   - Run a server-side IMAP `SEARCH` using only standard Jakarta Mail `SearchTerm` classes (`AndTerm`, `OrTerm`, `FromStringTerm`, `SentDateTerm`) combining `SentDate >= sinceDate` and `FROM` matching `alerts@hdfcbank.bank.in` OR `alerts@hdfcbank.net`.
   - Session properties set `mail.imaps.ssl.checkserveridentity = "true"`, `mail.imaps.peek = "true"`, `mail.imaps.partialfetch = "false"`, `mail.imaps.fetchsize = "1048576"` (1 MB), and explicit socket timeouts (`mail.imaps.connectiontimeout = "15000"`, `mail.imaps.timeout = "30000"`, `mail.imaps.writetimeout = "15000"`) with `Folder.READ_ONLY`.
   - **Newest-First Streaming & Non-Blocking Backfill:**
-    - Immediately reverse the `folder.search(...)` result array (`orderCandidatesNewestFirst`) *before* any `FetchProfile` prefetching or body streaming, then process in batches of `50` from newest to oldest—prefetching lightweight `FetchProfile` metadata (`FetchProfile.Item.ENVELOPE`, `UIDFolder.FetchProfileItem.UID`, and `"Message-ID"`) per batch, sorting within the batch by `(sentDate ?: receivedDate)` descending (with UID descending as tie-breaker), and inserting each batch into Room immediately so the current month lands in the very first batch and `Flow` observers (Home, Trends, Activity) update live.
-    - Per-message body extraction and parsing are wrapped in `try/catch (Throwable)` (re-throwing `CancellationException` and connection/socket failures such as `FolderClosedException`, `StoreClosedException`, `SocketTimeoutException`, and `IOException`) so a single malformed MIME/HTML email is skipped without stalling the backfill.
-    - On first-time login (`Connect & Sync Alerts`), save encrypted credentials and navigate to **Home** as soon as the first batch of `50` completes, while the remaining 6-month backfill continues in `AppContainer.appScope`.
+    - Immediately reverse the `folder.search(...)` result array (`orderCandidatesNewestFirst`) *before* any `FetchProfile` prefetching or body streaming, then process in batches of `20` from newest to oldest—prefetching `FetchProfile.Item.ENVELOPE`, `UIDFolder.FetchProfileItem.UID`, `IMAPFolder.FetchProfileItem.MESSAGE`, and `"Message-ID"` per batch so headers and full `BODY.PEEK[]` download in a single pipelined IMAP `FETCH` round-trip, sorting within the batch by `(sentDate ?: receivedDate)` descending (with UID descending as tie-breaker), and inserting each batch into Room immediately so the current month lands in the very first batch and `Flow` observers (Home, Trends, Activity) update live.
+    - Per-message body extraction (`text/plain` and `text/html` with an `inputStream` UTF-8 fallback if `part.content` does not return a `String`) and parsing are wrapped in `try/catch (Throwable)` (re-throwing `CancellationException` and connection/socket failures such as `FolderClosedException`, `StoreClosedException`, `SocketTimeoutException`, and `IOException`) so a single malformed MIME/HTML email is skipped without stalling the backfill. Non-sensitive timing and batch progress logs are emitted under the `RupeeTrackIMAP` tag.
+    - On first-time login (`Connect & Sync Alerts`), save encrypted credentials and navigate to **Home** as soon as the first batch of `20` completes, while the remaining 6-month backfill continues in `AppContainer.appScope`.
     - `SyncCoordinator.isSyncing: StateFlow<Boolean>` drives the top app bar sync spinner and is strictly reset to `false` in `finally` (including on timeouts/errors). `SyncCoordinator` serializes concurrent manual sync calls with a `Mutex`, checks cooperative cancellation and credential presence between batches, exposes `cancelActiveSync()` so disconnecting mid-backfill aborts cleanly, and surfaces mid-backfill failures via `lastSyncError: StateFlow<String?>` (shown as a retryable snackbar in `RupeeTrackApp`).
     - `lastSyncedUid` and `uidValidity` are persisted **only after** the full sync completes (and only while credentials remain configured) so an interrupted or cancelled backfill safely resumes via idempotent deduplication without persisting stale `SyncStateEntity`.
   - This ensures the 6-month **Trends** bar chart and current-month **Home** dashboard populate immediately on first launch.
@@ -227,7 +227,7 @@ The app implements all 5 screens from the Stitch `RupeeTrack` project with a flo
   - `App Password` input (masked, eye visibility toggle, helper text: *"Requires 2-Step Verification enabled. Never uses your main email password."*).
   - `IMAP Server`, `Port` (`993`), `SSL / TLS` lock badge, `Folder: INBOX`.
   - `Test Connection` button (tests IMAPS login + `INBOX` `READ_ONLY` access and shows inline latency/status without saving or syncing yet).
-  - `Connect & Sync Alerts` primary CTA (saves encrypted credentials to Android Keystore, streams the first batch of 50 newest alerts, navigates to Home immediately, and continues the remaining 6-month backfill in the background with the top bar sync indicator active).
+  - `Connect & Sync Alerts` primary CTA (saves encrypted credentials to Android Keystore, streams the first batch of 20 newest alerts, navigates to Home immediately, and continues the remaining 6-month backfill in the background with the top bar sync indicator active).
   - Privacy note: *"Credentials are encrypted in Android Keystore. Zero cloud servers."*
   - `Continue with Demo Data` secondary link/button: populates a realistic 6-month local Indian sample dataset so the app can be explored without IMAP; user can connect real IMAP later from Rules.
 
