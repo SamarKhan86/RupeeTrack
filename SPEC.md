@@ -1,6 +1,6 @@
 # RupeeTrack — Product & Technical Specification
 
-**Version:** 1.3  
+**Version:** 1.4  
 **Last Updated:** 2026-12-08  
 **Target Platform:** Native Android (Kotlin + Jetpack Compose, APK)  
 **Target User:** Single personal user tracking one HDFC Bank account  
@@ -193,7 +193,7 @@ Because HDFC UPI and Debit Card emails do not include the remaining account bala
 
 ### 5.1 Built-in Categories (Fixed v1 Set)
 All transactions map to one of these built-in categories:
-- **Spend Categories:** `Food`, `Groceries`, `Shopping`, `Travel`, `Fuel`, `Bills`, `Entertainment`, `Games`, `Health`, `Subscriptions`, `Education`, `Transfers`, `Others` (supports optional `customCategoryName`, e.g. `Gym`, `Hostel`; defaults to `"Others"` if blank), `Uncategorized`
+- **Spend Categories:** `Food`, `Groceries`, `Shopping`, `Travel` (backed by `Category.TRANSIT` in Room for backward compatibility with persisted rows), `Fuel`, `Bills`, `Entertainment`, `Games`, `Health`, `Subscriptions`, `Education`, `Transfers`, `Others` (supports optional `customCategoryName`, e.g. `Gym`, `Hostel`; defaults to `"Others"` if blank), `Uncategorized`
 - **Credit Category:** `Income` (automatically assigned to `CREDIT` / deposit alerts)
 
 ### 5.2 Merchant Rule Model & Matching
@@ -321,6 +321,19 @@ The app supports instant runtime switching between **Kawaii Dark** and **Cream S
   - `terracotta` (Debits / Overspend / Prior-month bars): `#B83B22` (`onTerracotta`: `#FFFFFF`, `container`: `#FCEAE6`, `onContainer`: `#7A2312`)
 - **Typography:** Compose `FontFamily.SansSerif` (Display/Headlines/Titles/Body/Labels) and `FontFamily.Monospace` (Rule keywords) with `fontFeatureSettings = "tnum"` on numeric displays.
 - **Shapes & Motion:** Cards `16dp–20dp`, inputs `8dp`, pills/dock `CircleShape`, `150ms–240ms` spring-deceleration.
+
+### 7.3 Motion System & UI Transitions (`RupeeTrackMotion.kt`)
+RupeeTrack uses a restraint-first Jetpack Compose motion layer (`ui/theme/RupeeTrackMotion.kt`) tuned for daily-driver responsiveness (fast, interruptible, zero overshoot, and automatically honoring Android's `ANIMATOR_DURATION_SCALE`):
+- **Shared Tokens:** `EaseOutDecel = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)`, non-bouncy `ProgressSpring` (`DampingRatioNoBouncy`, `StiffnessMediumLow`), `CardResizeSpring` (`DampingRatioNoBouncy`, `StiffnessMedium`), `expandFadeIn` / `shrinkFadeOut`, `iconSwapTransform` (`scaleIn`/`scaleOut` from `0.90f` + fade with `SizeTransform(clip = false)`), and `colorTween`.
+- **Animated Surfaces (7 Transitions):**
+  1. **Activity `FilteredSpendSummaryBanner`:** `AnimatedVisibility` (`expandFadeIn(180, 150)` / `shrinkFadeOut(140, 110)`) when filters toggle the summary bar.
+  2. **`Others` Custom Category Input:** `AnimatedVisibility` (`expandFadeIn(180, 150)` / `shrinkFadeOut(140, 110)`) in `TransactionDetailSheet`, `QuickTagRuleSheet`, and `RuleEditorSheet`.
+  3. **Trends Budget Progress & Tint:** `animateFloatAsState(ProgressSpring)` and `animateColorAsState(colorTween(180))` in `SelectedMonthBudgetCard`.
+  4. **Trends Breakdown Card Resize:** `Modifier.animateContentSize(CardResizeSpring)` on `SelectedMonthBreakdownCard` when switching between months.
+  5. **IMAP Login Status Banner:** `AnimatedVisibility` (`expandFadeIn(200, 160)` / `shrinkFadeOut(150, 120)`) retaining the last non-null `ConnectionStatusBanner` during exit.
+  6. **Sync / Refresh Icon ↔ Spinner Swaps:** `AnimatedContent(iconSwapTransform())` inside fixed-size bounds (`150ms`/`120ms`) in `RupeeTrackTopBar`, Home `CurrentBalanceCard`, and Rules `ImapSyncCard`.
+  7. **`TransactionDetailSheet` Extracted `#tag` Chips:** `AnimatedVisibility` (`expandFadeIn(160, 140)` / `shrinkFadeOut(120, 100)`) retaining the last non-empty tag list during exit.
+- **Intentionally Static Surfaces:** `FloatingPillBottomBar` tab switches, Activity `LazyColumn` item entrances, `SpendDonutChart` and `MonthlyBarChart` draw-on-mount, tabular currency `Text`s, and filter/category chip press scale remain static for zero navigation or reading latency.
 
 ---
 
