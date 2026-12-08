@@ -152,14 +152,14 @@ Source spec: `SPEC.md`
 **Description:** Implement `ImapCredentialStore` using `EncryptedSharedPreferences` (Android Keystore) for IMAP host, port, folder, email, and 16-char App Password, plus `UserPreferencesStore` for `monthlyBudgetPaise` (default `2500000L` = `₹25,000`), `themeMode` (`KAWAII_DARK` / `CREAM_STUDIO`), and `isDemoMode`.
 
 **Acceptance criteria:**
-- [ ] IMAP credentials are stored encrypted via `EncryptedSharedPreferences` and cleared cleanly on Disconnect.
-- [ ] `UserPreferencesStore` exposes reactive `Flow` for `monthlyBudgetPaise`, `themeMode`, and `isDemoMode` with `₹25,000` default budget.
-- [ ] Includes provider preset helper (`Gmail`, `Outlook`, `Yahoo`, `Custom`) with default port `993` and folder `INBOX`.
+- [x] IMAP credentials are stored encrypted via `EncryptedSharedPreferences` and cleared cleanly on Disconnect.
+- [x] `UserPreferencesStore` exposes reactive `Flow` for `monthlyBudgetPaise`, `themeMode`, and `isDemoMode` with `₹25,000` default budget.
+- [x] Includes provider preset helper (`Gmail`, `Outlook`, `Yahoo`, `Custom`) with default port `993` and folder `INBOX`.
 
 **Verification:**
-- [ ] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.data.prefs.*"`
-- [ ] Build succeeds: `.\gradlew.bat compileDebugKotlin`
-- [ ] Manual check: Confirm no plaintext password logging anywhere in credential store.
+- [x] Tests pass: `.\gradlew.bat testDebugUnitTest --tests "com.rupeetrack.app.data.prefs.*"`
+- [x] Build succeeds: `.\gradlew.bat compileDebugKotlin`
+- [x] Manual check: Confirm no plaintext password logging anywhere in credential store.
 
 **Dependencies:** Task 1
 
